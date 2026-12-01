@@ -1,0 +1,492 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>EventFlow AI</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: app shell — sticky navy header, brief panel left, generated plan dashboard right; Enterprise view is a portfolio console with an AI command bar. Stacks to one column on phones. */
+:root{
+  --bg:#f5f8fa; --surface:#ffffff; --surface-2:#eef3f7; --border:#e1e8ef;
+  --fg:#0f1b2d; --muted:#5a6b80; --faint:#8699ad;
+  --teal:#0d9488; --teal-ink:#0b7c71; --teal-soft:#d6f1ee; --navy:#0f172a;
+  --good:#15803d; --good-soft:#dcf5e5; --warn:#b45309; --warn-soft:#fbeccf; --crit:#b91c1c; --crit-soft:#fbe0df;
+  --c1:#0d9488; --c2:#2563eb; --c3:#d97706; --c4:#7c3aed; --c5:#db2777; --c6:#0891b2; --c7:#64748b; --c8:#16a34a;
+  --shadow:0 1px 2px rgba(15,27,45,.06),0 8px 24px rgba(15,27,45,.06);
+  --font-d:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;
+  --font-b:"Inter",ui-sans-serif,system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0a111e; --surface:#111c2e; --surface-2:#16233a; --border:#243247;
+  --fg:#e9eff7; --muted:#9db0c6; --faint:#6b7f96;
+  --teal:#2dd4bf; --teal-ink:#5eead4; --teal-soft:#0f2e2b; --navy:#0b1220;
+  --good:#4ade80; --good-soft:#102a1c; --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#2e1514;
+  --c1:#2dd4bf; --c2:#60a5fa; --c3:#fbbf24; --c4:#a78bfa; --c5:#f472b6; --c6:#22d3ee; --c7:#94a3b8; --c8:#4ade80;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.35);
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0a111e; --surface:#111c2e; --surface-2:#16233a; --border:#243247;
+  --fg:#e9eff7; --muted:#9db0c6; --faint:#6b7f96;
+  --teal:#2dd4bf; --teal-ink:#5eead4; --teal-soft:#0f2e2b; --navy:#0b1220;
+  --good:#4ade80; --good-soft:#102a1c; --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#2e1514;
+  --c1:#2dd4bf; --c2:#60a5fa; --c3:#fbbf24; --c4:#a78bfa; --c5:#f472b6; --c6:#22d3ee; --c7:#94a3b8; --c8:#4ade80;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.35);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-b);line-height:1.5;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--font-d);text-wrap:balance;margin:0}
+button{font-family:var(--font-b);cursor:pointer}
+.tnum{font-variant-numeric:tabular-nums}
+
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:var(--navy);color:#fff}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:11;background:var(--navy)}
+.hwrap{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  padding-block:12px;padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:max(18px,env(safe-area-inset-right,0px))}
+.brand{display:flex;align-items:center;gap:11px;margin-right:auto}
+.mark{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--teal),#0ea5a0);display:grid;place-items:center;flex:none;box-shadow:0 2px 10px rgba(13,148,136,.5)}
+.mark svg{width:19px;height:19px}
+.brand b{font-family:var(--font-d);font-size:19px;letter-spacing:-.02em;line-height:1}
+.brand span{display:block;font-size:11px;color:#9fb4c9;letter-spacing:.03em}
+.verbadge{font-size:11px;font-weight:600;color:#bfe9e4;background:rgba(13,148,136,.22);border:1px solid rgba(45,212,191,.35);padding:4px 10px;border-radius:999px;white-space:nowrap}
+.seg{display:flex;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:3px}
+.seg button{border:0;background:transparent;color:#c7d6e6;font-size:13px;font-weight:600;padding:7px 13px;border-radius:7px}
+.seg button[aria-pressed="true"]{background:var(--teal);color:#042e2b}
+.icon-btn{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#dce7f1;width:38px;height:38px;border-radius:9px;display:grid;place-items:center;font-size:15px}
+
+main{max-width:1180px;margin:0 auto;padding-block:24px 56px;
+  padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:max(18px,env(safe-area-inset-right,0px))}
+.grid{display:grid;grid-template-columns:372px 1fr;gap:22px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow)}
+.panel-pad{padding:20px}
+.brief{position:sticky;top:calc(env(safe-area-inset-top,0px) + 82px)}
+@media(max-width:860px){.brief{position:static}}
+.eyebrow{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--teal-ink);font-weight:700}
+.panel h2{font-size:17px;margin:4px 0 2px}
+.sub{font-size:12.5px;color:var(--muted);margin:0 0 14px}
+label.fld{display:block;margin-bottom:13px}
+label.fld .lab{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:5px;display:block}
+input,select,textarea{width:100%;font-family:var(--font-b);font-size:14px;color:var(--fg);background:var(--surface-2);
+  border:1px solid var(--border);border-radius:9px;padding:9px 11px}
+textarea{resize:vertical;min-height:62px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--teal);outline-offset:1px;border-color:transparent}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.gen{width:100%;margin-top:4px;border:0;background:var(--teal);color:#042e2b;font-weight:700;font-size:14.5px;
+  padding:12px;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:9px;transition:filter .15s}
+.gen:hover{filter:brightness(1.05)} .gen:disabled{opacity:.7;cursor:default}
+.spin{width:15px;height:15px;border:2px solid rgba(4,46,43,.3);border-top-color:#042e2b;border-radius:50%;animation:sp .7s linear infinite;display:inline-block;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+
+.aibox{background:linear-gradient(135deg,var(--teal-soft),transparent);border:1px solid var(--border);border-radius:13px;padding:14px;margin-top:4px}
+.ai-head{font-size:13px;font-weight:700;color:var(--teal-ink);display:flex;align-items:center;gap:7px;margin-bottom:9px}
+.ai-spark{font-size:14px}
+.aibox textarea{background:var(--surface);min-height:72px}
+.ai-btn{margin-top:10px}
+.ai-result{margin-top:10px;font-size:12.5px;color:var(--muted);background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:8px 11px;line-height:1.45}
+.ai-result b{color:var(--fg)}
+.ai-result.err{color:var(--warn);background:var(--warn-soft);border-color:transparent}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.chip{font-size:11.5px;color:var(--muted);background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:5px 11px;cursor:pointer;text-align:left}
+.chip:hover{border-color:var(--teal);color:var(--teal-ink)}
+.or-div{display:flex;align-items:center;gap:10px;color:var(--faint);font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;margin:16px 0}
+.or-div::before,.or-div::after{content:"";height:1px;background:var(--border);flex:1}
+
+.plan{display:flex;flex-direction:column;gap:22px}
+.planhead{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.planhead h2{font-size:22px;letter-spacing:-.02em}
+.planhead .meta{font-size:13px;color:var(--muted)}
+.pill{font-size:12px;font-weight:700;padding:5px 11px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.pill.good{background:var(--good-soft);color:var(--good)} .pill.warn{background:var(--warn-soft);color:var(--warn)} .pill.crit{background:var(--crit-soft);color:var(--crit)}
+.pill .dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media(max-width:620px){.tiles{grid-template-columns:repeat(2,1fr)}}
+.tile{background:var(--surface);border:1px solid var(--border);border-radius:13px;padding:14px 15px;box-shadow:var(--shadow)}
+.tile .k{font-size:11.5px;color:var(--muted);font-weight:600}
+.tile .v{font-family:var(--font-d);font-size:23px;letter-spacing:-.02em;margin-top:3px}
+.tile .v small{font-size:13px;color:var(--faint);font-weight:500}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:15px;box-shadow:var(--shadow)}
+.card-pad{padding:18px 20px}
+.card h3{font-size:15px;display:flex;align-items:center;gap:8px}
+.card h3 .tag{font-size:11px;font-weight:600;color:var(--muted);background:var(--surface-2);border:1px solid var(--border);padding:2px 8px;border-radius:999px;margin-left:auto}
+
+.budget-row{display:grid;grid-template-columns:170px 1fr;gap:22px;align-items:center}
+@media(max-width:620px){.budget-row{grid-template-columns:1fr}}
+.donut{width:170px;height:170px;border-radius:50%;margin:0 auto;display:grid;place-items:center;position:relative}
+.donut::after{content:"";position:absolute;inset:26px;border-radius:50%;background:var(--surface)}
+.donut .lbl{position:relative;z-index:1;text-align:center}
+.donut .lbl .t{font-size:11px;color:var(--muted)}
+.donut .lbl .n{font-family:var(--font-d);font-size:19px;letter-spacing:-.02em}
+.legend{display:flex;flex-direction:column;gap:9px}
+.leg{display:flex;align-items:center;gap:10px;font-size:13.5px}
+.leg .sw{width:11px;height:11px;border-radius:3px;flex:none}
+.leg .nm{flex:1;min-width:0}
+.leg .amt{font-weight:600;font-variant-numeric:tabular-nums}
+.leg .pc{color:var(--faint);font-size:12px;width:38px;text-align:right;font-variant-numeric:tabular-nums}
+.alert{display:flex;gap:11px;padding:12px 14px;border-radius:11px;font-size:13px;align-items:flex-start}
+.alert.warn{background:var(--warn-soft);color:var(--warn)} .alert.good{background:var(--good-soft);color:var(--good)}
+.alert b{font-weight:700} .alert svg{flex:none;margin-top:1px}
+.tl{display:flex;flex-direction:column;gap:0}
+.tl-item{display:grid;grid-template-columns:92px 1fr;gap:14px;padding:11px 0;border-top:1px solid var(--border)}
+.tl-item:first-child{border-top:0}
+.tl-when{font-size:12px;color:var(--muted);font-weight:600;padding-top:2px}
+.tl-when .d{display:block;font-family:var(--font-d);font-size:14px;color:var(--fg)}
+.tl-body{display:flex;align-items:center;gap:10px}
+.tl-dot{width:10px;height:10px;border-radius:50%;border:2px solid var(--teal);flex:none;background:var(--surface)}
+.tl-item.done .tl-dot{background:var(--teal)} .tl-item.now .tl-dot{background:var(--warn);border-color:var(--warn);box-shadow:0 0 0 4px var(--warn-soft)}
+.tl-task{font-size:14px;font-weight:500}
+.tl-task .badge{font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;margin-left:7px;color:var(--warn)}
+.vgrid{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+@media(max-width:620px){.vgrid{grid-template-columns:1fr}}
+.vcat{border:1px solid var(--border);border-radius:12px;padding:13px 14px;background:var(--surface-2)}
+.vcat .ct{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--teal-ink)}
+.vcat .budget{float:right;font-size:12px;color:var(--muted);font-weight:600}
+.vopt{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:13.5px}
+.vopt .rate{margin-left:auto;color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+.vopt .star{color:var(--c3);font-size:12px}
+ul.rem{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+ul.rem li{display:flex;gap:11px;font-size:13.5px;align-items:flex-start}
+ul.rem .chk{width:17px;height:17px;border-radius:5px;border:2px solid var(--teal);flex:none;margin-top:1px}
+.foot-note{font-size:12px;color:var(--faint);margin-top:4px}
+.foot-note b{color:var(--muted)}
+
+/* enterprise */
+.ent-banner{display:flex;gap:12px;align-items:center;background:linear-gradient(90deg,var(--teal-soft),transparent);border:1px solid var(--border);border-radius:13px;padding:14px 16px;margin-bottom:18px}
+.ent-banner .tagx{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--teal-ink);background:var(--surface);border:1px solid var(--border);padding:4px 9px;border-radius:999px;flex:none}
+.ent-banner p{margin:0;font-size:13px;color:var(--muted)}
+.ent-ai{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.ent-ai input{flex:1;min-width:230px}
+.ent-ai .gen{width:auto;margin-top:0;padding:10px 18px;white-space:nowrap}
+#entMsg{margin-bottom:16px}
+.tbl-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:14px;background:var(--surface);box-shadow:var(--shadow)}
+table{border-collapse:collapse;width:100%;min-width:680px}
+th,td{text-align:left;padding:12px 15px;font-size:13.5px;border-top:1px solid var(--border)}
+th{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);border-top:0;background:var(--surface-2);font-weight:700}
+td.tenant{font-weight:600}
+td .mini{font-size:11.5px;color:var(--faint)}
+.st{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.st.live{background:var(--good-soft);color:var(--good)} .st.build{background:var(--warn-soft);color:var(--warn)} .st.plan{background:var(--surface-2);color:var(--muted)}
+.disclaim{font-size:11.5px;color:var(--faint);text-align:center;margin-top:28px}
+</style>
+
+<header>
+  <div class="hwrap">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7l8-4 8 4-8 4-8-4z" fill="#042e2b"/><path d="M4 12l8 4 8-4M4 17l8 4 8-4" stroke="#042e2b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <div><b>EventFlow&nbsp;AI</b><span>Plan any event in minutes · 中英皆可</span></div>
+    </div>
+    <span class="verbadge">MVP + Enterprise · CR‑002</span>
+    <div class="seg" role="group" aria-label="Mode">
+      <button id="mPlan" aria-pressed="true">Planner</button>
+      <button id="mEnt" aria-pressed="false">Enterprise</button>
+    </div>
+    <button class="icon-btn" id="theme" title="Toggle theme" aria-label="Toggle light or dark">◐</button>
+  </div>
+</header>
+
+<main>
+  <section id="planner">
+    <div class="grid">
+      <form class="panel brief" id="briefForm" autocomplete="off">
+        <div class="panel-pad">
+          <div class="eyebrow">Event brief · 活动需求</div>
+          <h2>Tell us about your event</h2>
+          <p class="sub">Describe it in plain language — English or 中文 — and AI fills in the details. Or set them yourself.</p>
+          <div class="aibox">
+            <div class="ai-head"><span class="ai-spark">✦</span> Describe your event · 用一句话描述</div>
+            <textarea id="aiText" placeholder="e.g. A 200-person wedding in Chicago next June, ~$55k, live band  ·  例:给 60 人办生日派对,预算一万五,有蛋糕和 DJ,在上海">Plan a 200-guest wedding in Chicago next June, budget about $55,000, outdoor ceremony with a live band and a plated dinner</textarea>
+            <button class="gen ai-btn" id="aiBtn" type="button"><span id="aiTxt">✦ Plan it with AI</span></button>
+            <div class="chips" id="exChips"></div>
+            <div class="ai-result" id="aiResult" hidden></div>
+          </div>
+          <div class="or-div"><span>or adjust the details · 或手动调整</span></div>
+          <label class="fld"><span class="lab">Event type · 类型</span><select id="fType"></select></label>
+          <div class="two">
+            <label class="fld"><span class="lab">Guests · 人数</span><input id="fGuests" type="number" min="2" max="5000" value="120"></label>
+            <label class="fld"><span class="lab">Budget (USD) · 预算</span><input id="fBudget" type="number" min="0" step="500" value="40000"></label>
+          </div>
+          <div class="two">
+            <label class="fld"><span class="lab">Date · 日期</span><input id="fDate" type="date"></label>
+            <label class="fld"><span class="lab">City · 城市</span><input id="fCity" type="text" value="New York, NY"></label>
+          </div>
+          <label class="fld"><span class="lab">Notes / vibe · 风格备注 <span style="color:var(--faint);font-weight:400">(optional)</span></span>
+            <textarea id="fNotes" placeholder="e.g. garden ceremony, live band, vegetarian menu">Elegant evening reception, live band, plated dinner</textarea></label>
+          <button class="gen" id="genBtn" type="submit"><span id="genTxt">Generate plan</span></button>
+        </div>
+      </form>
+      <div class="plan" id="plan" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section id="enterprise" hidden>
+    <div class="ent-banner">
+      <span class="tagx">Enterprise · CR‑002</span>
+      <p><b style="color:var(--fg)">Multi‑event, multi‑tenant workspace.</b> One console for agencies and corporate teams running many events across separate, isolated tenant accounts — the approved enterprise (B2B) tier. Sample portfolio.</p>
+    </div>
+    <div class="ent-ai">
+      <input id="entCmd" placeholder='Tell AI to update progress — e.g. "mark TechNova as live"  ·  例:把 Lumen 发布推到七月 / 加一个 300 人的公益晚宴'>
+      <button class="gen" id="entBtn" type="button"><span id="entBtnTxt">✦ Update</span></button>
+    </div>
+    <div class="ai-result" id="entMsg" hidden></div>
+    <div class="tiles" style="margin-bottom:20px">
+      <div class="tile"><div class="k">Active tenants</div><div class="v tnum" id="tTenants">—</div></div>
+      <div class="tile"><div class="k">Events managed</div><div class="v tnum" id="tEvents">—</div></div>
+      <div class="tile"><div class="k">Budget under management</div><div class="v tnum" id="tBudget">—</div></div>
+      <div class="tile"><div class="k">Live now</div><div class="v tnum" id="tLive">—</div></div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Event</th><th>Tenant / organization</th><th>Guests</th><th>Budget</th><th>Status</th><th>Go‑live</th></tr></thead>
+        <tbody id="entRows"></tbody>
+      </table>
+    </div>
+    <p class="disclaim">Enterprise tier represents change request CR‑002 (approved). Tenant data is sample data with strict cross‑tenant isolation; AI edits run on the viewer's Claude account and reset on reload.</p>
+  </section>
+
+  <p class="disclaim" id="globalNote">Prototype — EventFlow AI MVP (EF‑001) + Enterprise (CR‑002), Group 1. Vendor names and prices are illustrative samples, not real quotes.</p>
+</main>
+
+<script>
+/* ---------- engine config: 30+ scenario models ---------- */
+const TYPES={
+  /* personal & social */
+  wedding:{g:"personal",label:"Wedding",emoji:"💍",minHead:250,lead:120,cats:[["Venue",25],["Catering",27],["Photography",10],["Florals & decor",13],["Entertainment (DJ/band)",10],["Staffing & coordination",5],["Contingency",10]]},
+  engagement:{g:"personal",label:"Engagement party",emoji:"💐",minHead:90,lead:60,cats:[["Venue",26],["Catering",30],["Bar & drinks",12],["Florals & decor",12],["Photography",10],["Contingency",10]]},
+  birthday:{g:"personal",label:"Birthday party",emoji:"🎂",minHead:60,lead:45,cats:[["Venue",22],["Catering",30],["Cake & desserts",10],["Entertainment (DJ/band)",16],["Florals & decor",12],["Contingency",10]]},
+  milestone:{g:"personal",label:"Milestone birthday (30/50/…)",emoji:"🥳",minHead:90,lead:60,cats:[["Venue",24],["Catering",30],["Bar & drinks",12],["Entertainment (DJ/band)",14],["Cake & desserts",8],["Contingency",12]]},
+  babyshower:{g:"personal",label:"Baby shower",emoji:"🍼",minHead:45,lead:45,cats:[["Venue",20],["Catering",30],["Cake & desserts",14],["Florals & decor",16],["Gifts & favors",10],["Contingency",10]]},
+  genderreveal:{g:"personal",label:"Gender reveal",emoji:"🎈",minHead:35,lead:30,cats:[["Venue",16],["Catering",30],["Cake & desserts",16],["Florals & decor",18],["Activities & games",10],["Contingency",10]]},
+  bridalshower:{g:"personal",label:"Bridal shower",emoji:"🥂",minHead:55,lead:45,cats:[["Venue",22],["Catering",30],["Bar & drinks",12],["Florals & decor",16],["Activities & games",10],["Contingency",10]]},
+  anniversary:{g:"personal",label:"Anniversary party",emoji:"❤️",minHead:85,lead:60,cats:[["Venue",26],["Catering",30],["Bar & drinks",12],["Entertainment (DJ/band)",12],["Florals & decor",10],["Contingency",10]]},
+  graduation:{g:"personal",label:"Graduation party",emoji:"🎓",minHead:50,lead:45,cats:[["Venue",20],["Catering",32],["Cake & desserts",10],["Entertainment (DJ/band)",14],["Rentals & furniture",12],["Contingency",12]]},
+  retirement:{g:"personal",label:"Retirement party",emoji:"🏖️",minHead:80,lead:60,cats:[["Venue",24],["Catering",32],["Bar & drinks",12],["Entertainment (DJ/band)",10],["Gifts & favors",10],["Contingency",12]]},
+  familyreunion:{g:"personal",label:"Family reunion",emoji:"👨‍👩‍👧‍👦",minHead:55,lead:75,cats:[["Venue",22],["Catering",34],["Activities & games",16],["Rentals & furniture",14],["Contingency",14]]},
+  classreunion:{g:"personal",label:"Class / friends reunion",emoji:"🎟️",minHead:70,lead:90,cats:[["Venue",24],["Catering",30],["Bar & drinks",14],["Entertainment (DJ/band)",12],["Program & hosting",8],["Contingency",12]]},
+  dinnerparty:{g:"personal",label:"Dinner party",emoji:"🍽️",minHead:70,lead:21,cats:[["Venue",18],["Catering",40],["Bar & drinks",16],["Florals & decor",12],["Staffing & coordination",6],["Contingency",8]]},
+  cocktail:{g:"personal",label:"Cocktail party",emoji:"🍸",minHead:65,lead:30,cats:[["Venue",24],["Catering",22],["Bar & drinks",28],["Entertainment (DJ/band)",12],["Staffing & coordination",6],["Contingency",8]]},
+  housewarming:{g:"personal",label:"Housewarming",emoji:"🏡",minHead:35,lead:21,cats:[["Catering",40],["Bar & drinks",22],["Florals & decor",16],["Activities & games",10],["Gifts & favors",4],["Contingency",8]]},
+  holiday:{g:"personal",label:"Holiday party",emoji:"🎄",minHead:70,lead:45,cats:[["Venue",22],["Catering",30],["Bar & drinks",16],["Entertainment (DJ/band)",12],["Florals & decor",10],["Contingency",10]]},
+  nye:{g:"personal",label:"New Year's Eve party",emoji:"🎆",minHead:95,lead:60,cats:[["Venue",24],["Catering",24],["Bar & drinks",22],["Entertainment (DJ/band)",16],["Contingency",14]]},
+  kids:{g:"personal",label:"Kids' birthday",emoji:"🧒",minHead:35,lead:30,cats:[["Venue",20],["Catering",24],["Cake & desserts",12],["Kids entertainment",24],["Activities & games",12],["Contingency",8]]},
+  quince:{g:"personal",label:"Quinceañera / Sweet 16",emoji:"👑",minHead:140,lead:120,cats:[["Venue",24],["Catering",28],["Entertainment (DJ/band)",14],["Florals & decor",12],["Photography",10],["Contingency",12]]},
+  mitzvah:{g:"personal",label:"Bar / Bat Mitzvah",emoji:"✡️",minHead:160,lead:150,cats:[["Venue",24],["Catering",28],["Entertainment (DJ/band)",16],["Photography",10],["Florals & decor",10],["Contingency",12]]},
+  baptism:{g:"personal",label:"Baptism / communion",emoji:"⛪",minHead:60,lead:45,cats:[["Venue",18],["Catering",34],["Cake & desserts",12],["Florals & decor",14],["Gifts & favors",10],["Contingency",12]]},
+  memorial:{g:"personal",label:"Celebration of life",emoji:"🕊️",minHead:60,lead:14,cats:[["Venue",22],["Catering",30],["Florals & decor",20],["Program & hosting",14],["Contingency",14]]},
+  watchparty:{g:"personal",label:"Game-day / watch party",emoji:"🏈",minHead:40,lead:14,cats:[["Venue",14],["Catering",34],["Bar & drinks",24],["AV & tech",16],["Contingency",12]]},
+  bbq:{g:"personal",label:"BBQ / backyard party",emoji:"🔥",minHead:30,lead:14,cats:[["Catering",42],["Bar & drinks",18],["Activities & games",18],["Rentals & furniture",10],["Contingency",12]]},
+  picnic:{g:"personal",label:"Picnic / outdoor gathering",emoji:"🧺",minHead:25,lead:14,cats:[["Catering",42],["Activities & games",24],["Rentals & furniture",18],["Transport",6],["Contingency",10]]},
+  proposal:{g:"personal",label:"Proposal / surprise",emoji:"💎",minHead:120,lead:30,cats:[["Venue",20],["Florals & decor",26],["Photography",22],["Entertainment (DJ/band)",12],["Catering",10],["Contingency",10]]},
+  /* business */
+  conference:{g:"business",label:"Corporate conference",emoji:"🏢",minHead:180,lead:150,cats:[["Venue",24],["Catering",20],["AV & tech",20],["Marketing & PR",12],["Program & hosting",8],["Staffing & coordination",8],["Contingency",8]]},
+  launch:{g:"business",label:"Product launch",emoji:"🚀",minHead:120,lead:90,cats:[["Venue",22],["Catering",16],["AV & tech",22],["Marketing & PR",18],["Program & hosting",8],["Staffing & coordination",6],["Contingency",8]]},
+  gala:{g:"business",label:"Nonprofit gala",emoji:"🎗️",minHead:220,lead:120,cats:[["Venue",24],["Catering",27],["AV & tech",12],["Florals & decor",12],["Program & hosting",10],["Staffing & coordination",7],["Contingency",8]]},
+  workshop:{g:"business",label:"Workshop / training",emoji:"📚",minHead:90,lead:45,cats:[["Venue",28],["Catering",20],["AV & tech",18],["Activities & games",16],["Staffing & coordination",8],["Contingency",10]]},
+  offsite:{g:"business",label:"Team offsite / retreat",emoji:"🏕️",minHead:160,lead:60,cats:[["Venue",26],["Catering",24],["Activities & games",18],["Transport",12],["AV & tech",10],["Contingency",10]]},
+  networking:{g:"business",label:"Networking mixer",emoji:"🤝",minHead:80,lead:30,cats:[["Venue",24],["Catering",22],["Bar & drinks",24],["Program & hosting",12],["Staffing & coordination",8],["Contingency",10]]},
+  tradeshow:{g:"business",label:"Trade-show booth",emoji:"🛠️",minHead:300,lead:120,cats:[["Venue",28],["AV & tech",24],["Marketing & PR",20],["Staffing & coordination",14],["Contingency",14]]},
+};
+const VENDORS={
+  "Venue":[["The Greenhouse Loft","$$$",5],["Riverside Pavilion","$$",4]],
+  "Catering":[["Saffron & Sage Catering","$$$",5],["Harvest Table Co.","$$",4]],
+  "Bar & drinks":[["Craft & Pour Bartending","$$",5],["The Mixer Cart","$",4]],
+  "Cake & desserts":[["Buttercream Bakery","$$",5],["Confetti Sweets","$",4]],
+  "Photography":[["Lumen Studios","$$$",5],["Northlight Photo","$$",4]],
+  "Videography":[["Reel Story Films","$$$",5],["Frame 24","$$",4]],
+  "Florals & decor":[["Wildflower Studio","$$",5],["Petal & Stem","$$",4]],
+  "Entertainment (DJ/band)":[["Midnight Groove Band","$$",5],["DJ Vega","$$",4]],
+  "Kids entertainment":[["Giggles Entertainers","$$",5],["Balloon Bros","$",4]],
+  "Rentals & furniture":[["EventPro Rentals","$$",4],["Chair & Table Co.","$",4]],
+  "Transport":[["Citywide Shuttle","$$",4],["Lux Limo Co.","$$$",4]],
+  "AV & tech":[["ClearStage AV","$$$",5],["PixelWorks Tech","$$",4]],
+  "Staffing & coordination":[["OnPoint Event Staff","$$",5],["HostHelpers","$",4]],
+  "Marketing & PR":[["Signal PR","$$",4],["Loud & Clear Media","$$",5]],
+  "Program & hosting":[["Emcee Collective","$$",4],["StagePresence Hosts","$$",5]],
+  "Gifts & favors":[["Little Thanks Co.","$",4],["Keepsake Lane","$$",4]],
+  "Activities & games":[["FunQuest Activities","$$",4],["GameOn Rentals","$",4]],
+};
+const PAL=["--c1","--c2","--c3","--c4","--c5","--c6","--c8","--c7"];
+const MILESTONES=[[1.00,"Book venue & lock the date"],[0.62,"Confirm catering & key vendors"],[0.45,"Send invitations / open registration"],[0.30,"Finalize vendor contracts"],[0.12,"Confirm final headcount"],[0.03,"Final walkthrough & run‑of‑show"],[0,"Event day"]];
+const fmt=n=>"$"+Math.round(n).toLocaleString("en-US");
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x;};
+const daysBetween=(a,b)=>Math.round((b-a)/86400000);
+const fmtDate=d=>d.toLocaleDateString("en-US",{month:"short",day:"numeric"});
+
+function computePlan(inp){
+  const t=TYPES[inp.type]||TYPES.birthday;
+  const perHead=inp.budget/Math.max(inp.guests,1);
+  let status="good",label="On budget";
+  if(perHead<t.minHead*0.75){status="crit";label="Under‑funded";}
+  else if(perHead<t.minHead){status="warn";label="Tight budget";}
+  const totW=t.cats.reduce((a,[,w])=>a+w,0);
+  const segs=t.cats.map(([nm,w],i)=>({nm,pct:w/totW,amount:inp.budget*w/totW,color:css(PAL[i%PAL.length])}));
+  const today=new Date(); today.setHours(0,0,0,0);
+  const event=inp.date?new Date(inp.date+"T00:00:00"):addDays(today,t.lead);
+  const totalLead=Math.max(daysBetween(today,event),1);
+  const span=Math.min(totalLead,t.lead);
+  const tl=MILESTONES.map(([frac,task])=>{const when=addDays(event,-Math.round(frac*span*(totalLead>=t.lead?1:totalLead/t.lead)));return {task,date:when,done:when<today};});
+  const ni=tl.findIndex(x=>!x.done); if(ni>=0)tl[ni].now=true;
+  const vcats=segs.filter(s=>s.nm!=="Contingency").slice().sort((a,b)=>b.amount-a.amount).slice(0,4)
+    .map(s=>({cat:s.nm,amount:s.amount,opts:VENDORS[s.nm]||[["Curated local vendor","$$",4]]}));
+  const reminders=tl.filter(x=>!x.done).slice(0,3).map(x=>`${x.task} — by ${fmtDate(x.date)}`);
+  return {t,perHead,status,label,segs,event,tl,vcats,reminders,daysTo:daysBetween(today,event),nVendors:vcats.reduce((a,c)=>a+c.opts.length,0)};
+}
+function conic(segs){let a=0,p=[];segs.forEach(s=>{const b=a+s.pct*360;p.push(`${s.color} ${a.toFixed(2)}deg ${b.toFixed(2)}deg`);a=b;});return `conic-gradient(${p.join(",")})`;}
+
+function renderPlan(inp){
+  const p=computePlan(inp);
+  const st={good:"The budget comfortably covers this event.",warn:"Workable, but little room for upgrades or surprises.",crit:"Below the typical spend for this event — expect to cut scope or raise budget."}[p.status];
+  document.getElementById("plan").innerHTML=`
+    <div class="planhead">
+      <div><h2>${esc(p.t.emoji||"")} ${esc(p.t.label)} · ${inp.guests} guests</h2>
+        <div class="meta">${esc(inp.city)||"—"} · ${p.event.toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"})}</div></div>
+      <span class="pill ${p.status}" style="margin-left:auto"><span class="dot"></span>${p.label}</span>
+    </div>
+    <div class="tiles">
+      <div class="tile"><div class="k">Per guest</div><div class="v tnum">${fmt(p.perHead)}</div></div>
+      <div class="tile"><div class="k">Days to event</div><div class="v tnum">${p.daysTo}</div></div>
+      <div class="tile"><div class="k">Vendors matched</div><div class="v tnum">${p.nVendors}</div></div>
+      <div class="tile"><div class="k">Milestones</div><div class="v tnum">${p.tl.length}</div></div>
+    </div>
+    <div class="card"><div class="card-pad">
+      <h3>Budget allocation <span class="tag">${fmt(inp.budget)} total</span></h3>
+      <div class="budget-row" style="margin-top:16px">
+        <div class="donut" style="background:${conic(p.segs)}"><div class="lbl"><div class="t">per guest</div><div class="n tnum">${fmt(p.perHead)}</div></div></div>
+        <div class="legend">${p.segs.map(s=>`<div class="leg"><span class="sw" style="background:${s.color}"></span><span class="nm">${esc(s.nm)}</span><span class="amt tnum">${fmt(s.amount)}</span><span class="pc">${Math.round(s.pct*100)}%</span></div>`).join("")}</div>
+      </div>
+      <div class="alert ${p.status==='good'?'good':'warn'}" style="margin-top:16px">
+        ${p.status==='good'?'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>':'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 9v4m0 4h.01M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'}
+        <div><b>${p.status==='good'?'Budget check passed.':'Budget alert.'}</b> ${st} <span style="opacity:.8">(Typical ≈ ${fmt(p.t.minHead)}/guest for a ${esc(p.t.label.toLowerCase())}.)</span></div>
+      </div>
+    </div></div>
+    <div class="card"><div class="card-pad">
+      <h3>Planning timeline <span class="tag">counts back from event day</span></h3>
+      <div class="tl" style="margin-top:14px">${p.tl.map(x=>`<div class="tl-item ${x.done?'done':''} ${x.now?'now':''}"><div class="tl-when"><span class="d">${fmtDate(x.date)}</span>${x.done?'done':(x.now?'next up':'upcoming')}</div><div class="tl-body"><span class="tl-dot"></span><span class="tl-task">${x.task}${x.now?'<span class="badge">next</span>':''}</span></div></div>`).join("")}</div>
+    </div></div>
+    <div class="card"><div class="card-pad">
+      <h3>Vendor &amp; venue shortlist <span class="tag">matched to your top spend</span></h3>
+      <div class="vgrid" style="margin-top:14px">${p.vcats.map(v=>`<div class="vcat"><span class="budget tnum">${fmt(v.amount)}</span><div class="ct">${esc(v.cat)}</div>${v.opts.map(o=>`<div class="vopt"><span>${esc(o[0])}</span><span class="rate">${o[1]} · <span class="star">${'★'.repeat(o[2])}</span></span></div>`).join("")}</div>`).join("")}</div>
+      <p class="foot-note"><b>How the engine matched these:</b> budget split by event type, then the four biggest categories mapped to local vendors in range. Names &amp; prices are samples.</p>
+    </div></div>
+    <div class="card"><div class="card-pad">
+      <h3>Smart reminders <span class="tag">auto‑scheduled</span></h3>
+      <ul class="rem" style="margin-top:14px">${p.reminders.length?p.reminders.map(r=>`<li><span class="chk"></span><span>${esc(r)}</span></li>`).join(""):'<li><span>All milestones are in the past for this date — pick a future date to see reminders.</span></li>'}</ul>
+    </div></div>`;
+}
+
+function readForm(){return{type:document.getElementById("fType").value,guests:Math.max(parseInt(document.getElementById("fGuests").value)||2,2),budget:Math.max(parseFloat(document.getElementById("fBudget").value)||0,0),date:document.getElementById("fDate").value,city:document.getElementById("fCity").value.trim(),notes:document.getElementById("fNotes").value.trim()};}
+const genBtn=document.getElementById("genBtn"),genTxt=document.getElementById("genTxt");
+document.getElementById("briefForm").addEventListener("submit",e=>{e.preventDefault();genBtn.disabled=true;genTxt.innerHTML='<span class="spin"></span>';const r=matchMedia("(prefers-reduced-motion:reduce)").matches;setTimeout(()=>{renderPlan(readForm());genBtn.disabled=false;genTxt.textContent="Regenerate plan";},r?0:460);});
+
+/* ---------- AI intake (sample capability) ---------- */
+const TYPESET=Object.keys(TYPES);
+const aiBtn=document.getElementById("aiBtn"),aiTxt=document.getElementById("aiTxt"),aiResult=document.getElementById("aiResult");
+let sampleCap=null,sampleTried=false;
+async function getSample(){if(sampleTried)return sampleCap;sampleTried=true;try{sampleCap=window.claude?await window.claude.use("sample"):null;}catch(e){sampleCap=null;}return sampleCap;}
+function aiNote(m,err){aiResult.hidden=false;aiResult.classList.toggle("err",!!err);aiResult.textContent=m;}
+function applyExtraction(d){
+  if(!d||typeof d!=="object"){aiNote("Couldn't read that — try rephrasing, or set the details below. / 没读懂,换个说法或手动填。",true);return;}
+  let type=String(d.type||"").toLowerCase();if(!TYPESET.includes(type))type="birthday";
+  const guests=Math.min(Math.max(parseInt(d.guests)||40,2),5000);
+  const budget=Math.max(Math.round(Number(d.budget))||0,0);
+  const city=(d.city!=null?String(d.city):"").slice(0,80);
+  let date=String(d.date||"");if(!/^\d{4}-\d{2}-\d{2}$/.test(date))date="";
+  const notes=(d.notes!=null?String(d.notes):"").slice(0,180);
+  document.getElementById("fType").value=type;document.getElementById("fGuests").value=guests;document.getElementById("fBudget").value=budget;document.getElementById("fCity").value=city;if(date)document.getElementById("fDate").value=date;document.getElementById("fNotes").value=notes;
+  aiResult.hidden=false;aiResult.classList.remove("err");
+  aiResult.innerHTML=`<b>AI understood · AI 已识别:</b> ${esc(TYPES[type].label)} · ${guests} guests · ${fmt(budget)}`+(city?` · ${esc(city)}`:"")+(date?` · ${esc(date)}`:"");
+  genTxt.textContent="Regenerate plan";renderPlan(readForm());
+}
+aiBtn.addEventListener("click",async()=>{
+  const text=document.getElementById("aiText").value.trim();
+  if(!text){aiNote("Type a short description first. / 先写一句描述。",true);return;}
+  aiBtn.disabled=true;aiTxt.innerHTML='<span class="spin"></span> Reading…';aiResult.hidden=true;
+  const s=await getSample();
+  if(!s){aiBtn.disabled=false;aiTxt.textContent="✦ Plan it with AI";aiNote("AI intake isn't available in this view — set the details below. / 此环境无法用 AI,请手动填写。",true);return;}
+  const today=new Date().toISOString().slice(0,10);
+  const prompt=`You parse event descriptions for an event-planning app. The description may be in English or Chinese; understand either. Today is ${today}.
+Reply with ONLY a JSON object: {"type","guests","budget","city","date","notes"}.
+- type: best match of ${TYPESET.map(k=>'"'+k+'"').join(", ")}.
+- guests: integer number of guests (estimate if vague).
+- budget: integer total budget in US dollars (convert if another currency is given; if unsure use the number stated).
+- city: string location, or "" if none.
+- date: "YYYY-MM-DD" if a date is given or can be inferred from today, else "".
+- notes: short string of style/vibe/special requests (may keep the user's language).
+Example: {"type":"wedding","guests":120,"budget":40000,"city":"New York, NY","date":"2027-06-12","notes":"garden ceremony, live band"}
+
+Description:
+${text}`;
+  try{const d=await s.json(prompt,{modelTier:"quick"});applyExtraction(d);}
+  catch(e){const c=e&&e.code;
+    if(c==="not_granted"||c==="sampling_disabled")aiNote("AI access is off for this view — set the details below. / 未授权 AI,请手动填写。",true);
+    else if(c==="rate_limited")aiNote("Too many requests — wait a moment and retry. / 请求过多,稍等再试。",true);
+    else aiNote("Couldn't read that one — try rephrasing. / 没读懂,换个说法。",true);}
+  finally{aiBtn.disabled=false;aiTxt.textContent="✦ Plan it with AI";}
+});
+/* example chips (EN + 中文) */
+const EXAMPLES=["80-person birthday in LA, $15k, DJ and a taco bar","A 150-guest wedding in Chicago next June, ~$55k, live band","给 60 人办生日派对,预算一万五,有蛋糕和 DJ,在上海","公司产品发布会 250 人,预算 20 万,需要舞台和餐饮,Austin","一场 40 人的求婚惊喜,预算 8000,很多鲜花和摄影"];
+const chipWrap=document.getElementById("exChips");
+EXAMPLES.forEach(x=>{const b=document.createElement("button");b.type="button";b.className="chip";b.textContent=x;b.addEventListener("click",()=>{document.getElementById("aiText").value=x;document.getElementById("aiText").focus();});chipWrap.appendChild(b);});
+
+/* ---------- mode toggle ---------- */
+const planner=document.getElementById("planner"),enterprise=document.getElementById("enterprise");
+const mPlan=document.getElementById("mPlan"),mEnt=document.getElementById("mEnt"),gNote=document.getElementById("globalNote");
+function setMode(m){const e=m==="enterprise";planner.hidden=e;enterprise.hidden=!e;gNote.hidden=e;mPlan.setAttribute("aria-pressed",String(!e));mEnt.setAttribute("aria-pressed",String(e));try{location.hash=e?"enterprise":"planner";}catch(x){}}
+mPlan.addEventListener("click",()=>setMode("planner"));mEnt.addEventListener("click",()=>setMode("enterprise"));
+
+/* ---------- enterprise portfolio + AI progress control ---------- */
+let ENT=[
+  {event:"Harborline Summit 2027",tenant:"Harborline Events",guests:640,budget:310000,status:"live",golive:"Live"},
+  {event:"TechNova Dev Conf",tenant:"TechNova Inc.",guests:1200,budget:540000,status:"build",golive:"May 2027"},
+  {event:"Mercy Foundation Gala",tenant:"Mercy Foundation",guests:430,budget:220000,status:"live",golive:"Live"},
+  {event:"Lumen Product Launch",tenant:"Lumen Labs",guests:300,budget:180000,status:"build",golive:"Apr 2027"},
+  {event:"Citywide Leadership Offsite",tenant:"Apex Group",guests:90,budget:64000,status:"plan",golive:"Jun 2027"},
+  {event:"Autumn Donor Dinner",tenant:"Mercy Foundation",guests:260,budget:140000,status:"plan",golive:"Oct 2027"},
+];
+const stLabel=s=>s==="live"?"Live":s==="build"?"In build":"Planning";
+function renderEnt(){
+  document.getElementById("entRows").innerHTML=ENT.map(r=>`<tr><td class="tenant">${esc(r.event)}</td><td>${esc(r.tenant)}<div class="mini">tenant · isolated workspace</div></td><td class="tnum">${Number(r.guests||0).toLocaleString("en-US")}</td><td class="tnum">${fmt(r.budget||0)}</td><td><span class="st ${r.status}">${stLabel(r.status)}</span></td><td>${esc(r.golive||"")}</td></tr>`).join("");
+  const sum=ENT.reduce((a,r)=>a+(Number(r.budget)||0),0);
+  document.getElementById("tTenants").textContent=new Set(ENT.map(r=>r.tenant)).size;
+  document.getElementById("tEvents").textContent=ENT.length;
+  document.getElementById("tBudget").textContent=sum>=1e6?("$"+(sum/1e6).toFixed(1)+"M"):fmt(sum);
+  document.getElementById("tLive").textContent=ENT.filter(r=>r.status==="live").length;
+}
+const entBtn=document.getElementById("entBtn"),entBtnTxt=document.getElementById("entBtnTxt"),entMsg=document.getElementById("entMsg");
+function entNote(m,err){entMsg.hidden=false;entMsg.classList.toggle("err",!!err);if(err)entMsg.textContent=m;else entMsg.innerHTML=m;}
+entBtn.addEventListener("click",async()=>{
+  const cmd=document.getElementById("entCmd").value.trim();
+  if(!cmd){entNote("Type an instruction, e.g. “mark TechNova as live”. / 输入一条指令。",true);return;}
+  entBtn.disabled=true;entBtnTxt.innerHTML='<span class="spin"></span>';entMsg.hidden=true;
+  const s=await getSample();
+  if(!s){entBtn.disabled=false;entBtnTxt.textContent="✦ Update";entNote("AI isn't available in this view. / 此环境无法用 AI。",true);return;}
+  const prompt=`You manage an event-portfolio console. The instruction may be English or Chinese.
+Current portfolio (JSON array): ${JSON.stringify(ENT)}
+Apply this instruction: "${cmd}"
+Return ONLY the full updated JSON array, same shape: [{"event":string,"tenant":string,"guests":number,"budget":number,"status":"live"|"build"|"plan","golive":string}].
+Keep events not mentioned unchanged. You may update status/progress, go-live dates, budgets, or add/remove events. "status" must be one of live, build, plan.`;
+  try{
+    const d=await s.json(prompt,{modelTier:"quick"});
+    if(Array.isArray(d)&&d.length){
+      ENT=d.map(r=>({event:String(r.event||"Untitled"),tenant:String(r.tenant||"—"),guests:Math.max(parseInt(r.guests)||0,0),budget:Math.max(Math.round(Number(r.budget))||0,0),status:["live","build","plan"].includes(r.status)?r.status:"plan",golive:String(r.golive||"")}));
+      renderEnt();entNote(`<b>Updated · 已更新:</b> ${esc(cmd)}`,false);document.getElementById("entCmd").value="";
+    }else entNote("Couldn't apply that — try rephrasing. / 没能执行,换个说法。",true);
+  }catch(e){entNote((e&&e.code==="not_granted")?"AI access is off for this view. / 未授权 AI。":"Couldn't apply that — try rephrasing. / 没能执行,换个说法。",true);}
+  finally{entBtn.disabled=false;entBtnTxt.textContent="✦ Update";}
+});
+
+/* theme */
+document.getElementById("theme").addEventListener("click",()=>{const r=document.documentElement;const dark=r.getAttribute("data-theme")==="dark"||(!r.getAttribute("data-theme")&&matchMedia("(prefers-color-scheme:dark)").matches);r.setAttribute("data-theme",dark?"light":"dark");});
+
+/* ---------- init ---------- */
+(function init(){
+  const sel=document.getElementById("fType");const groups={personal:"Personal & social · 个人/社交",business:"Business · 商务"};let html="";
+  for(const g of["personal","business"]){html+=`<optgroup label="${groups[g]}">`;for(const k in TYPES){if(TYPES[k].g===g)html+=`<option value="${k}">${TYPES[k].emoji?TYPES[k].emoji+" ":""}${TYPES[k].label}</option>`;}html+="</optgroup>";}
+  sel.innerHTML=html;sel.value="wedding";
+  const setLeadDate=()=>{const tt=TYPES[sel.value];document.getElementById("fDate").value=addDays(new Date(),tt.lead).toISOString().slice(0,10);};
+  setLeadDate();sel.addEventListener("change",setLeadDate);
+  renderPlan(readForm());renderEnt();
+  if((location.hash||"").replace("#","")==="enterprise")setMode("enterprise");
+})();
+</script>
