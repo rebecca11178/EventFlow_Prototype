@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>EventFlow AI</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --bg:#f5f8fa;--surface:#fff;--surface-2:#eef3f7;--border:#e1e8ef;--fg:#0f1b2d;--muted:#5a6b80;--faint:#8699ad;
+  --teal:#0d9488;--teal-ink:#0b7c71;--teal-soft:#d6f1ee;--navy:#0f172a;
+  --good:#15803d;--good-soft:#dcf5e5;--warn:#b45309;--warn-soft:#fbeccf;--crit:#b91c1c;--crit-soft:#fbe0df;
+  --c1:#0d9488;--c2:#2563eb;--c3:#d97706;--c4:#7c3aed;--c5:#db2777;--c6:#0891b2;--c7:#64748b;--c8:#16a34a;
+  --shadow:0 1px 2px rgba(15,27,45,.06),0 8px 24px rgba(15,27,45,.06);
+  --font-d:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;--font-b:"Inter",ui-sans-serif,system-ui,sans-serif;color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0a111e;--surface:#111c2e;--surface-2:#16233a;--border:#243247;--fg:#e9eff7;--muted:#9db0c6;--faint:#6b7f96;
+  --teal:#2dd4bf;--teal-ink:#5eead4;--teal-soft:#0f2e2b;--navy:#0b1220;--good:#4ade80;--good-soft:#102a1c;--warn:#fbbf24;--warn-soft:#2e2410;--crit:#f87171;--crit-soft:#2e1514;
+  --c1:#2dd4bf;--c2:#60a5fa;--c3:#fbbf24;--c4:#a78bfa;--c5:#f472b6;--c6:#22d3ee;--c7:#94a3b8;--c8:#4ade80;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.35);color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0a111e;--surface:#111c2e;--surface-2:#16233a;--border:#243247;--fg:#e9eff7;--muted:#9db0c6;--faint:#6b7f96;
+  --teal:#2dd4bf;--teal-ink:#5eead4;--teal-soft:#0f2e2b;--navy:#0b1220;--good:#4ade80;--good-soft:#102a1c;--warn:#fbbf24;--warn-soft:#2e2410;--crit:#f87171;--crit-soft:#2e1514;
+  --c1:#2dd4bf;--c2:#60a5fa;--c3:#fbbf24;--c4:#a78bfa;--c5:#f472b6;--c6:#22d3ee;--c7:#94a3b8;--c8:#4ade80;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.35);color-scheme:dark;
+}
+*{box-sizing:border-box}img{max-width:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-b);line-height:1.5;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--font-d);margin:0;text-wrap:balance}button{font-family:var(--font-b);cursor:pointer}.tnum{font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+header{position:sticky;top:0;z-index:10;background:var(--navy);color:#fff}
+.hwrap{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px max(18px,env(safe-area-inset-right)) 12px max(18px,env(safe-area-inset-left))}
+.brand{display:flex;align-items:center;gap:11px;margin-right:auto}
+.mark{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--teal),#0ea5a0);display:grid;place-items:center;flex:none}
+.mark svg{width:19px;height:19px}.brand b{font-family:var(--font-d);font-size:19px;letter-spacing:-.02em;line-height:1}.brand span{display:block;font-size:11px;color:#9fb4c9}
+.verbadge{font-size:11px;font-weight:600;color:#bfe9e4;background:rgba(13,148,136,.22);border:1px solid rgba(45,212,191,.35);padding:4px 10px;border-radius:999px}
+.seg{display:flex;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:3px}
+.seg button{border:0;background:transparent;color:#c7d6e6;font-size:13px;font-weight:600;padding:7px 13px;border-radius:7px}
+.seg button[aria-pressed="true"]{background:var(--teal);color:#042e2b}
+.icon-btn{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#dce7f1;width:38px;height:38px;border-radius:9px;display:grid;place-items:center;font-size:15px}
+main{max-width:1180px;margin:0 auto;padding:24px max(18px,env(safe-area-inset-right)) 56px max(18px,env(safe-area-inset-left))}
+.grid{display:grid;grid-template-columns:372px 1fr;gap:22px;align-items:start}@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow)}.panel-pad{padding:20px}
+.brief{position:sticky;top:82px}@media(max-width:860px){.brief{position:static}}
+.eyebrow{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--teal-ink);font-weight:700}
+.panel h2{font-size:17px;margin:4px 0 2px}.sub{font-size:12.5px;color:var(--muted);margin:0 0 14px}
+label.fld{display:block;margin-bottom:13px}label.fld .lab{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:5px;display:block}
+input,select,textarea{width:100%;font-family:var(--font-b);font-size:14px;color:var(--fg);background:var(--surface-2);border:1px solid var(--border);border-radius:9px;padding:9px 11px}
+textarea{resize:vertical;min-height:62px}input:focus,select:focus,textarea:focus{outline:2px solid var(--teal);outline-offset:1px;border-color:transparent}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.gen{width:100%;margin-top:4px;border:0;background:var(--teal);color:#042e2b;font-weight:700;font-size:14.5px;padding:12px;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:9px}
+.gen:hover{filter:brightness(1.05)}.gen:disabled{opacity:.7;cursor:default}
+.spin{width:15px;height:15px;border:2px solid rgba(4,46,43,.3);border-top-color:#042e2b;border-radius:50%;animation:sp .7s linear infinite;display:inline-block;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+.aibox{background:linear-gradient(135deg,var(--teal-soft),transparent);border:1px solid var(--border);border-radius:13px;padding:14px;margin-top:4px}
+.ai-head{font-size:13px;font-weight:700;color:var(--teal-ink);display:flex;align-items:center;gap:7px;margin-bottom:9px}
+.aibox textarea{background:var(--surface);min-height:72px}.ai-btn{margin-top:10px}
+.ai-result{margin-top:10px;font-size:12.5px;color:var(--muted);background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:9px 11px;line-height:1.45}
+.ai-result b{color:var(--fg)}.ai-result.err{color:var(--warn);background:var(--warn-soft);border-color:transparent}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.chip{font-size:11.5px;color:var(--muted);background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:5px 11px;cursor:pointer;text-align:left}
+.chip:hover{border-color:var(--teal);color:var(--teal-ink)}
+.or-div{display:flex;align-items:center;gap:10px;color:var(--faint);font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;margin:16px 0}
+.or-div::before,.or-div::after{content:"";height:1px;background:var(--border);flex:1}
+.followups{margin-top:12px;border:1px dashed var(--teal);border-radius:12px;padding:12px;background:var(--surface)}
+.followups h4{margin:0 0 8px;font-size:13px;color:var(--teal-ink)}
+.fu{margin-bottom:9px}.fu .q{font-size:12.5px;color:var(--fg);margin-bottom:4px}
+.plan{display:flex;flex-direction:column;gap:22px}
+.planhead{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}.planhead h2{font-size:22px;letter-spacing:-.02em}.planhead .meta{font-size:13px;color:var(--muted)}
+.pill{font-size:12px;font-weight:700;padding:5px 11px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.pill.good{background:var(--good-soft);color:var(--good)}.pill.warn{background:var(--warn-soft);color:var(--warn)}.pill.crit{background:var(--crit-soft);color:var(--crit)}.pill .dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}@media(max-width:620px){.tiles{grid-template-columns:repeat(2,1fr)}}
+.tile{background:var(--surface);border:1px solid var(--border);border-radius:13px;padding:14px 15px;box-shadow:var(--shadow)}
+.tile .k{font-size:11.5px;color:var(--muted);font-weight:600}.tile .v{font-family:var(--font-d);font-size:23px;letter-spacing:-.02em;margin-top:3px}.tile .v small{font-size:13px;color:var(--faint);font-weight:500}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:15px;box-shadow:var(--shadow)}.card-pad{padding:18px 20px}
+.card h3{font-size:15px;display:flex;align-items:center;gap:8px}.card h3 .tag{font-size:11px;font-weight:600;color:var(--muted);background:var(--surface-2);border:1px solid var(--border);padding:2px 8px;border-radius:999px;margin-left:auto}
+.budget-row{display:grid;grid-template-columns:170px 1fr;gap:22px;align-items:center}@media(max-width:620px){.budget-row{grid-template-columns:1fr}}
+.donut{width:170px;height:170px;border-radius:50%;margin:0 auto;display:grid;place-items:center;position:relative}
+.donut::after{content:"";position:absolute;inset:26px;border-radius:50%;background:var(--surface)}.donut .lbl{position:relative;z-index:1;text-align:center}.donut .lbl .t{font-size:11px;color:var(--muted)}.donut .lbl .n{font-family:var(--font-d);font-size:19px}
+.legend{display:flex;flex-direction:column;gap:9px}.leg{display:flex;align-items:center;gap:10px;font-size:13.5px}.leg .sw{width:11px;height:11px;border-radius:3px;flex:none}.leg .nm{flex:1;min-width:0}.leg .amt{font-weight:600;font-variant-numeric:tabular-nums}.leg .pc{color:var(--faint);font-size:12px;width:38px;text-align:right;font-variant-numeric:tabular-nums}
+.alert{display:flex;gap:11px;padding:12px 14px;border-radius:11px;font-size:13px;align-items:flex-start}.alert.warn{background:var(--warn-soft);color:var(--warn)}.alert.good{background:var(--good-soft);color:var(--good)}.alert b{font-weight:700}.alert svg{flex:none;margin-top:1px}
+.tl{display:flex;flex-direction:column}.tl-item{display:grid;grid-template-columns:92px 1fr;gap:14px;padding:11px 0;border-top:1px solid var(--border)}.tl-item:first-child{border-top:0}
+.tl-when{font-size:12px;color:var(--muted);font-weight:600;padding-top:2px}.tl-when .d{display:block;font-family:var(--font-d);font-size:14px;color:var(--fg)}
+.tl-body{display:flex;align-items:center;gap:10px}.tl-dot{width:10px;height:10px;border-radius:50%;border:2px solid var(--teal);flex:none;background:var(--surface)}
+.tl-item.done .tl-dot{background:var(--teal)}.tl-item.now .tl-dot{background:var(--warn);border-color:var(--warn);box-shadow:0 0 0 4px var(--warn-soft)}
+.tl-task{font-size:14px;font-weight:500}.tl-task .badge{font-size:10.5px;font-weight:700;text-transform:uppercase;margin-left:7px;color:var(--warn)}
+/* venues */
+.vgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}@media(max-width:620px){.vgrid{grid-template-columns:1fr}}
+.venue{border:1px solid var(--border);border-radius:13px;overflow:hidden;background:var(--surface);display:flex;flex-direction:column}
+.venue .ph{aspect-ratio:16/10;background:var(--surface-2);position:relative;overflow:hidden}
+.venue .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.venue .ph .noimg{position:absolute;inset:0;display:grid;place-items:center;color:var(--faint);font-size:12px}
+.venue .b{padding:12px 13px;display:flex;flex-direction:column;gap:6px;flex:1}
+.venue .nm{font-weight:700;font-size:14.5px;line-height:1.25}
+.venue .meta{font-size:12px;color:var(--muted)}
+.venue .rate{color:var(--c3);font-weight:700;font-variant-numeric:tabular-nums}
+.venue .open{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+.venue .open.y{background:var(--good-soft);color:var(--good)}.venue .open.n{background:var(--crit-soft);color:var(--crit)}
+.venue .acts{display:flex;gap:8px;margin-top:auto;padding-top:4px}
+.btn-sm{font-size:12px;font-weight:600;border:1px solid var(--border);background:var(--surface-2);color:var(--fg);border-radius:8px;padding:7px 10px;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn-sm.go{background:var(--teal);color:#042e2b;border-color:transparent}
+.avail{margin-top:8px;font-size:12px;background:var(--surface-2);border:1px solid var(--border);border-radius:9px;padding:9px 11px;line-height:1.5}
+.avail b{color:var(--fg)}.avail a{color:var(--teal-ink)}
+.vend{display:grid;grid-template-columns:1fr 1fr;gap:13px}@media(max-width:620px){.vend{grid-template-columns:1fr}}
+.vcat{border:1px solid var(--border);border-radius:12px;padding:13px 14px;background:var(--surface-2)}
+.vcat .ct{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--teal-ink);margin-bottom:8px}
+.vopt{display:flex;align-items:center;gap:8px;margin-top:7px;font-size:13px}.vopt a{color:var(--fg);text-decoration:none;flex:1;min-width:0}.vopt a:hover{color:var(--teal-ink)}
+.vopt .r{color:var(--c3);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.note{font-size:12.5px;color:var(--muted);background:var(--surface-2);border:1px dashed var(--border);border-radius:10px;padding:11px 13px}
+.note.err{color:var(--warn);background:var(--warn-soft);border-color:transparent}
+.foot-note{font-size:12px;color:var(--faint);margin-top:8px}
+/* enterprise */
+.ent-banner{display:flex;gap:12px;align-items:center;background:linear-gradient(90deg,var(--teal-soft),transparent);border:1px solid var(--border);border-radius:13px;padding:14px 16px;margin-bottom:18px}
+.ent-banner .tagx{font-size:11px;font-weight:700;text-transform:uppercase;color:var(--teal-ink);background:var(--surface);border:1px solid var(--border);padding:4px 9px;border-radius:999px;flex:none}.ent-banner p{margin:0;font-size:13px;color:var(--muted)}
+.ent-ai{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}.ent-ai input{flex:1;min-width:230px}.ent-ai .gen{width:auto;margin-top:0;padding:10px 18px;white-space:nowrap}
+.tbl-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:14px;background:var(--surface);box-shadow:var(--shadow)}
+table{border-collapse:collapse;width:100%;min-width:680px}th,td{text-align:left;padding:12px 15px;font-size:13.5px;border-top:1px solid var(--border)}
+th{font-size:11px;text-transform:uppercase;color:var(--muted);border-top:0;background:var(--surface-2);font-weight:700}td.tenant{font-weight:600}td .mini{font-size:11.5px;color:var(--faint)}
+.st{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}.st.live{background:var(--good-soft);color:var(--good)}.st.build{background:var(--warn-soft);color:var(--warn)}.st.plan{background:var(--surface-2);color:var(--muted)}
+.disclaim{font-size:11.5px;color:var(--faint);text-align:center;margin-top:28px}
+</style>
+</head>
+<body>
+<header>
+  <div class="hwrap">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7l8-4 8 4-8 4-8-4z" fill="#042e2b"/><path d="M4 12l8 4 8-4M4 17l8 4 8-4" stroke="#042e2b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <div><b>EventFlow&nbsp;AI</b><span>Live planning · 真实场地 · 中英皆可</span></div>
+    </div>
+    <span class="verbadge">MVP + Enterprise · CR‑002</span>
+    <div class="seg" role="group" aria-label="Mode"><button id="mPlan" aria-pressed="true">Planner</button><button id="mEnt" aria-pressed="false">Enterprise</button></div>
+    <button class="icon-btn" id="theme" title="Toggle theme">◐</button>
+  </div>
+</header>
+<main>
+  <section id="planner">
+    <div class="grid">
+      <form class="panel brief" id="briefForm" autocomplete="off">
+        <div class="panel-pad">
+          <div class="eyebrow">Event brief · 活动需求</div>
+          <h2>Tell us about your event</h2>
+          <p class="sub">Describe it in plain language — English or 中文. AI fills the details, asks about anything important it's missing, and pulls live venues &amp; vendors.</p>
+          <div class="aibox">
+            <div class="ai-head"><span>✦</span> Describe your event · 用一句话描述</div>
+            <textarea id="aiText" placeholder="例:给 120 人办一场天主教婚礼,预算五万,在芝加哥,要教堂和乐队">A 120-guest Catholic wedding in Chicago next June, budget about $50,000, church ceremony with a live band</textarea>
+            <button class="gen ai-btn" id="aiBtn" type="button"><span id="aiTxt">✦ Plan it with AI</span></button>
+            <div class="chips" id="exChips"></div>
+            <div class="ai-result" id="aiResult" hidden></div>
+            <div class="followups" id="followups" hidden></div>
+          </div>
+          <div class="or-div"><span>or adjust the details · 或手动调整</span></div>
+          <label class="fld"><span class="lab">Event type · 类型</span><select id="fType"></select></label>
+          <div class="two">
+            <label class="fld"><span class="lab">Guests · 人数</span><input id="fGuests" type="number" min="2" max="5000" value="120"></label>
+            <label class="fld"><span class="lab">Budget (USD) · 预算</span><input id="fBudget" type="number" min="0" step="500" value="40000"></label>
+          </div>
+          <div class="two">
+            <label class="fld"><span class="lab">Date · 日期</span><input id="fDate" type="date"></label>
+            <label class="fld"><span class="lab">City · 城市</span><input id="fCity" type="text" value="Chicago, IL"></label>
+          </div>
+          <label class="fld"><span class="lab">Notes · 风格/宗教/主持等备注</span><textarea id="fNotes" placeholder="style, religion, officiant, cuisine…"></textarea></label>
+          <button class="gen" id="genBtn" type="submit"><span id="genTxt">Generate plan</span></button>
+        </div>
+      </form>
+      <div class="plan" id="plan" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section id="enterprise" hidden>
+    <div class="ent-banner"><span class="tagx">Enterprise · CR‑002</span><p><b style="color:var(--fg)">Multi‑event, multi‑tenant workspace.</b> One console for agencies and corporate teams running many events across isolated tenant accounts — the approved enterprise (B2B) tier.</p></div>
+    <div class="ent-ai">
+      <input id="entCmd" placeholder='Tell AI to update progress — e.g. "mark TechNova as live"  ·  例:把 Lumen 发布推到七月 / 加一个 300 人的公益晚宴'>
+      <button class="gen" id="entBtn" type="button"><span id="entBtnTxt">✦ Update</span></button>
+    </div>
+    <div class="ai-result" id="entMsg" hidden></div>
+    <div class="tiles" style="margin-bottom:20px">
+      <div class="tile"><div class="k">Active tenants</div><div class="v tnum" id="tTenants">—</div></div>
+      <div class="tile"><div class="k">Events managed</div><div class="v tnum" id="tEvents">—</div></div>
+      <div class="tile"><div class="k">Budget under management</div><div class="v tnum" id="tBudget">—</div></div>
+      <div class="tile"><div class="k">Live now</div><div class="v tnum" id="tLive">—</div></div>
+    </div>
+    <div class="tbl-wrap"><table><thead><tr><th>Event</th><th>Tenant / organization</th><th>Guests</th><th>Budget</th><th>Status</th><th>Go‑live</th></tr></thead><tbody id="entRows"></tbody></table></div>
+    <p class="disclaim">Enterprise tier represents change request CR‑002 (approved). Portfolio is sample data; AI edits reset on reload. Live venue/vendor search uses Google Places; real-time booking availability is not exposed by public APIs, so venues show hours + contact to confirm a date.</p>
+  </section>
+  <p class="disclaim" id="globalNote">EventFlow AI — MVP (EF‑001) + Enterprise (CR‑002), Group 1. Live venue data © Google. Set your own API keys (see README) to enable AI + live search.</p>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

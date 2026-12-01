@@ -1,0 +1,11 @@
+{
+  "name": "eventflow-ai",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "EventFlow AI — AI-powered event planning web app (MVP + CR-002 enterprise). Live venues/vendors via Google Places, bilingual NL intake via Gemini.",
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs"
+  }
+}

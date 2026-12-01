@@ -1,0 +1,39 @@
+import { readBody, sendJSON, requireMethod, gemini } from "./_lib.mjs";
+
+// Parses a plain-language event brief (English or Chinese) into structured
+// fields, and asks follow-up questions when key details are missing.
+export default async function handler(req, res) {
+  if (!requireMethod(req, res, "POST")) return;
+  const { text, types } = await readBody(req);
+  if (!text || !String(text).trim()) return sendJSON(res, 400, { error: "empty_text" });
+  const typeList = Array.isArray(types) && types.length ? types : ["wedding", "birthday", "conference", "gala"];
+  const today = new Date().toISOString().slice(0, 10);
+  const prompt =
+`You are the intake parser for an event-planning app. The brief may be in English or Chinese; understand either. Today is ${today}.
+Return ONLY a JSON object of this shape:
+{
+  "fields": {
+    "type": one of ${JSON.stringify(typeList)},
+    "guests": integer (estimate if vague),
+    "budget": integer total budget in US dollars (convert other currencies; if unsure use the number stated),
+    "city": string or "",
+    "date": "YYYY-MM-DD" or "",
+    "style": short string describing look/vibe or "",
+    "religion": string if a religious/cultural tradition applies (e.g. "Catholic", "Hindu", "Jewish") or "",
+    "officiant": string describing who leads the ceremony (e.g. "priest", "celebrant", "none") or "",
+    "cuisine": string dietary/cuisine needs or "",
+    "notes": short string of other requests (may keep the user's language)
+  },
+  "missing": array of important field names the brief did NOT specify,
+  "followups": array of up to 3 { "field": string, "question": string } — ONE short clarifying question each, written in the SAME language as the brief, ONLY for important missing details.
+}
+Rules: For weddings and religious/cultural ceremonies, if "religion", "officiant" or "style" is not stated, add a followup for it. Keep questions short and friendly. Do not invent facts — leave unknown fields "".
+Brief:
+${text}`;
+  try {
+    const data = await gemini(prompt, { json: true });
+    return sendJSON(res, 200, data);
+  } catch (e) {
+    return sendJSON(res, e.code === "NO_GEMINI_KEY" ? 503 : 502, { error: e.code || "gemini_error", message: e.message });
+  }
+}
