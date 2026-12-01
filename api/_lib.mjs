@@ -26,16 +26,42 @@ export function requireMethod(req, res, method) {
 }
 
 // ---- Gemini ----
-export async function gemini(prompt, { json = false, model } = {}) {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) { const e = new Error("GEMINI_API_KEY is not set"); e.code = "NO_GEMINI_KEY"; throw e; }
-  const m = model || process.env.GEMINI_MODEL || "gemini-2.0-flash";
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${key}`;
+let RESOLVED_MODEL = null; // cached per warm function instance
+
+async function genCall(model, prompt, json, key) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
   const body = {
     contents: [{ role: "user", parts: [{ text: prompt }] }],
     generationConfig: json ? { response_mime_type: "application/json" } : {},
   };
-  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  return fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+}
+
+// Ask the API which models this key can actually use, and pick a current flash model.
+async function discoverModel(key) {
+  try {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${key}`);
+    if (!r.ok) return null;
+    const d = await r.json();
+    const usable = (d.models || []).filter((m) => (m.supportedGenerationMethods || []).includes("generateContent"));
+    const bare = (m) => m.name.replace(/^models\//, "");
+    const bad = /image|tts|embedding|vision|thinking|audio|live|native/i;
+    const flash = usable.filter((m) => /flash/i.test(m.name) && !bad.test(m.name));
+    const pick = flash.sort((a, b) => bare(b).localeCompare(bare(a)))[0] || usable.find((m) => !bad.test(m.name));
+    return pick ? bare(pick) : null;
+  } catch { return null; }
+}
+
+export async function gemini(prompt, { json = false, model } = {}) {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) { const e = new Error("GEMINI_API_KEY is not set"); e.code = "NO_GEMINI_KEY"; throw e; }
+  let m = model || RESOLVED_MODEL || process.env.GEMINI_MODEL || "gemini-3.8-flash";
+  let r = await genCall(m, prompt, json, key);
+  if (r.status === 404) {
+    // model name retired — discover a working one and retry once
+    const found = await discoverModel(key);
+    if (found && found !== m) { RESOLVED_MODEL = found; m = found; r = await genCall(m, prompt, json, key); }
+  }
   if (!r.ok) { const t = await r.text(); const e = new Error("Gemini " + r.status + ": " + t.slice(0, 300)); e.code = "GEMINI_ERROR"; throw e; }
   const d = await r.json();
   const text = (d?.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
