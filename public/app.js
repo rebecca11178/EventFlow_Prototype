@@ -147,20 +147,85 @@ function renderEvents(){
 }
 
 /* ---------- Event plan ---------- */
-function renderPlan(){
-  const ev=current; if(!ev)return;
-  const p=computePlan(ev),t=TYPES[ev.type];
-  const weeks=Math.round(t.lead/7);
+/* planning task backlog (fraction of timeline + category) — used by the Agile board */
+const TASKS=[
+  ["Define objectives & budget",0.04,"Concept"],["Confirm guest count & format",0.09,"Concept"],
+  ["Shortlist & tour venues",0.18,"Venue"],["Book venue & sign contract",0.27,"Venue"],["Lock the event date",0.30,"Venue"],
+  ["Select caterer & tasting",0.40,"Catering"],["Book AV / production",0.46,"Vendors"],["Book key vendors (photo, decor)",0.52,"Vendors"],
+  ["Design & send invitations",0.62,"Guests"],["Open registration / RSVPs",0.66,"Guests"],
+  ["Build run‑of‑show & agenda",0.74,"Logistics"],["Confirm final headcount",0.84,"Logistics"],["Finalize seating & logistics",0.90,"Logistics"],
+  ["Final walkthrough & rehearsal",0.96,"Prep"],["Event day execution",1.0,"Event"],
+];
+const SPRINT_DAYS=14;
+let planMode="timeline", selSprint=null;
+
+function ganttHTML(p,weeks){
   const rows=p.phases.map(ph=>{
     const left=(ph.a*100).toFixed(1),width=Math.max((ph.b-ph.a)*100,6).toFixed(1);
-    return `<div class="gantt-row">
-      <div class="g-label">${esc(ph.name)}<small>◆ ${esc(ph.ms)} · ${fmtDate(ph.msDate)}</small></div>
-      <div class="g-track">
-        <div class="g-today" style="left:${(p.todayFrac*100).toFixed(1)}%"></div>
-        <div class="g-bar ${ph.status}" style="left:${left}%;width:${width}%"></div>
-        <div class="g-ms ${ph.status==="done"?"done":""}" style="left:${(ph.b*100).toFixed(1)}%">◆</div>
-      </div></div>`;
+    return `<div class="gantt-row"><div class="g-label">${esc(ph.name)}<small>◆ ${esc(ph.ms)} · ${fmtDate(ph.msDate)}</small></div>
+      <div class="g-track"><div class="g-today" style="left:${(p.todayFrac*100).toFixed(1)}%"></div><div class="g-bar ${ph.status}" style="left:${left}%;width:${width}%"></div><div class="g-ms ${ph.status==="done"?"done":""}" style="left:${(ph.b*100).toFixed(1)}%">◆</div></div></div>`;
   }).join("");
+  return `<div class="gantt-axis"><span>Start · ${fmtDate(p.start)}</span><span>Event · ${fmtDate(p.event)}</span></div>
+    <div class="gantt">${rows}</div>
+    <div class="g-legend"><span><i class="done"></i>Done</span><span><i class="now"></i>In progress</span><span><i class="up"></i>Upcoming</span><span><i class="tl"></i>Today</span><span>◆ Milestone</span></div>`;
+}
+function sprintData(ev){
+  const p=computePlan(ev),start=p.start,event=p.event,span=p.span;
+  const today=new Date();today.setHours(0,0,0,0);
+  const tasks=TASKS.map(([title,frac,cat])=>({title,cat,due:addDays(start,Math.round(frac*span))}));
+  const currentTask=tasks.find(t=>t.due>=today);
+  tasks.forEach(t=>{t.col=t.due<today?"done":(t===currentTask?"doing":"todo");});
+  const n=Math.max(Math.ceil(span/SPRINT_DAYS),1),sprints=[];
+  for(let i=0;i<n;i++){
+    const s=addDays(start,i*SPRINT_DAYS); let e=addDays(start,(i+1)*SPRINT_DAYS); if(i===n-1&&e<event)e=event;
+    const status=e<=today?"done":(s<=today?"active":"upcoming");
+    const items=tasks.filter(t=>t.due>=s&&t.due<addDays(e, i===n-1?1:0));
+    const cats=[...new Set(items.map(t=>t.cat))];
+    sprints.push({i,name:"Sprint "+(i+1),start:s,end:e,status,tasks:items,goal:cats.length?("Focus: "+cats.join(", ")):"Buffer / catch‑up"});
+  }
+  const currentIdx=Math.max(sprints.findIndex(s=>s.status==="active"),0);
+  return {sprints,currentIdx};
+}
+function burndownHTML(sp){
+  const total=sp.tasks.length; if(!total) return '<div class="burn muted" style="font-size:12px;margin-top:16px">No tasks in this sprint (buffer).</div>';
+  const today=new Date();today.setHours(0,0,0,0);
+  const days=Math.max(daysBetween(sp.start,sp.end),1),W=520,H=120,pL=26,pB=20,pT=10,pR=10;
+  const x=d=>pL+(d/days)*(W-pL-pR), y=v=>pT+(1-v/total)*(H-pT-pB);
+  const lastDay=Math.min(Math.max(daysBetween(sp.start,today),0),days);
+  let pts=[]; for(let d=0;d<=lastDay;d++){const day=addDays(sp.start,d);pts.push(`${x(d).toFixed(0)},${y(sp.tasks.filter(t=>t.due>day).length).toFixed(0)}`);}
+  return `<div class="burn"><div class="muted" style="font-size:12px;margin-bottom:6px">Sprint burndown — tasks remaining</div>
+    <svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:520px">
+      <line x1="${pL}" y1="${pT}" x2="${pL}" y2="${H-pB}" stroke="var(--border)"/><line x1="${pL}" y1="${H-pB}" x2="${W-pR}" y2="${H-pB}" stroke="var(--border)"/>
+      <path d="M${x(0)},${y(total)} L${x(days)},${y(0)}" stroke="var(--faint)" stroke-dasharray="4 4" fill="none" stroke-width="1.5"/>
+      ${pts.length?`<path d="M${pts.join(" L")}" stroke="var(--teal)" fill="none" stroke-width="2.5"/>`:""}
+      <text x="${pL-5}" y="${y(total)+4}" text-anchor="end" font-size="10" fill="var(--muted)">${total}</text>
+      <text x="${pL-5}" y="${y(0)+4}" text-anchor="end" font-size="10" fill="var(--muted)">0</text>
+      <text x="${pL}" y="${H-5}" font-size="10" fill="var(--muted)">${fmtDate(sp.start)}</text>
+      <text x="${W-pR}" y="${H-5}" text-anchor="end" font-size="10" fill="var(--muted)">${fmtDate(sp.end)}</text>
+    </svg><div class="muted" style="font-size:11px"><span style="color:var(--teal)">■</span> actual &nbsp; <span style="color:var(--faint)">▦</span> ideal</div></div>`;
+}
+function boardHTML(ev){
+  const sd=sprintData(ev);
+  if(selSprint===null||selSprint>=sd.sprints.length) selSprint=sd.currentIdx;
+  const pills=sd.sprints.map(sp=>`<button class="sprint-pill ${sp.i===selSprint?"sel":""}" data-sprint="${sp.i}"><span class="sdot ${sp.status}"></span>${sp.name}</button>`).join("");
+  const sp=sd.sprints[selSprint];
+  const stPill=sp.status==="done"?'<span class="pill good">Completed</span>':sp.status==="active"?'<span class="pill warn">Active</span>':'<span class="pill" style="background:var(--surface-2);color:var(--muted)">Upcoming</span>';
+  const cols=[["todo","To Do"],["doing","In Progress"],["done","Done"]];
+  const board=cols.map(([c,label])=>{
+    const items=sp.tasks.filter(t=>t.col===c);
+    return `<div class="col ${c}"><h4>${label}<span>${items.length}</span></h4>${items.map(t=>`<div class="tcard"><div class="tt">${esc(t.title)}</div><div class="tc">${esc(t.cat)}</div><div class="td">due ${fmtDate(t.due)}</div></div>`).join("")||'<div class="muted" style="font-size:12px">—</div>'}</div>`;
+  }).join("");
+  return `<div class="sprint-pills">${pills}</div>
+    <div class="sprint-meta"><strong style="font-family:var(--font-d);font-size:17px">${esc(sp.name)}</strong><span class="sg">${fmtDate(sp.start)} – ${fmtDate(sp.end)}</span>${stPill}</div>
+    <div class="sg" style="color:var(--muted);font-size:13px;margin-bottom:14px">🎯 ${esc(sp.goal)}</div>
+    <div class="board">${board}</div>${burndownHTML(sp)}`;
+}
+function renderPlan(){
+  const ev=current; if(!ev)return;
+  const p=computePlan(ev),t=TYPES[ev.type],weeks=Math.round(t.lead/7);
+  const toggle=`<div class="vtoggle"><button class="${planMode==="timeline"?"on":""}" data-pmode="timeline">Timeline</button><button class="${planMode==="board"?"on":""}" data-pmode="board">Board (Agile)</button></div>`;
+  const body=planMode==="timeline"?ganttHTML(p,weeks):boardHTML(ev);
+  const subtitle=planMode==="timeline"?`Gantt · ${weeks} weeks to the event`:"Scrum — iterations, each with its own board & burndown";
   $("v-plan").innerHTML=`
     <div class="crumb">My events / ${esc(ev.name)}</div>
     <div class="page-head"><h1>${esc(ev.name)}</h1><span class="pill ${p.status}">${p.label}</span></div>
@@ -174,10 +239,9 @@ function renderPlan(){
         <div class="bar" style="margin-top:16px"><i style="width:${p.pct}%"></i></div>
       </div></div>
       <div class="card"><div class="card-pad">
-        <h3>Project schedule <span class="tag">Gantt · ${weeks} weeks to event</span></h3>
-        <div class="gantt-axis"><span>Start · ${fmtDate(p.start)}</span><span>Event · ${fmtDate(p.event)}</span></div>
-        <div class="gantt">${rows}</div>
-        <div class="g-legend"><span><i class="done"></i>Done</span><span><i class="now"></i>In progress</span><span><i class="up"></i>Upcoming</span><span><i class="tl"></i>Today</span><span>◆ Milestone</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h3 style="margin:0">Project schedule</h3>${toggle}</div>
+        <div class="muted" style="font-size:12.5px;margin-top:6px">${subtitle}</div>
+        ${body}
       </div></div>
     </div>`;
 }
@@ -344,7 +408,11 @@ $("createBtn").addEventListener("click",()=>{
 /* ---------- events / nav / auth ---------- */
 document.addEventListener("click",e=>{
   const card=e.target.closest(".ev[data-ev]");
-  if(card){current=EVENTS.find(x=>x.id===card.dataset.ev)||null;updateNavScope();showView("plan");return;}
+  if(card){current=EVENTS.find(x=>x.id===card.dataset.ev)||null;selSprint=null;updateNavScope();showView("plan");return;}
+  const pm=e.target.closest("[data-pmode]");
+  if(pm){planMode=pm.dataset.pmode;renderPlan();return;}
+  const spb=e.target.closest("[data-sprint]");
+  if(spb){selSprint=+spb.dataset.sprint;renderPlan();return;}
   const nav=e.target.closest("#nav a[data-view]");
   if(nav){if(nav.classList.contains("dis"))return;showView(nav.dataset.view);return;}
 });
