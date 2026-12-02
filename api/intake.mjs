@@ -30,7 +30,8 @@ Return ONLY a JSON object of this shape:
   "methodologyReason": one short sentence (SAME language as the brief) saying why that approach fits.
 }
 Rules: For weddings and religious/cultural ceremonies, if "religion", "officiant" or "style" is not stated, add a followup for it. Keep questions short and friendly. Do not invent facts — leave unknown fields "".
-Methodology guidance: a one-off event with a fixed date and well-known steps fits "waterfall"; an event with a fixed date but evolving scope fits "hybrid"; highly iterative or experimental work fits "agile"/"scrum". Most single events are "waterfall" or "hybrid".
+Type guidance: if the brief describes building software — an app, website, web app, MVP, a product feature, or a data/AI project — pick the matching software type (e.g. "appdev", "webapp", "feature", "dataproj") rather than an event type.
+Methodology guidance: a one-off event with a fixed date and well-known steps fits "waterfall"; an event with a fixed date but evolving scope fits "hybrid"; software builds and anything highly iterative or experimental fit "scrum" (or "agile"). Most single events are "waterfall" or "hybrid"; most software builds are "scrum".
 Brief:
 ${text}`;
   try {

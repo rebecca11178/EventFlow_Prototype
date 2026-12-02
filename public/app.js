@@ -36,7 +36,13 @@ const TYPES = {
   offsite:{g:"business",label:"Team offsite / retreat",emoji:"🏕️",minHead:160,lead:60,cats:[["Venue",26],["Catering",24],["Activities & games",18],["Transport",12],["AV & tech",10],["Contingency",10]]},
   networking:{g:"business",label:"Networking mixer",emoji:"🤝",minHead:80,lead:30,cats:[["Venue",24],["Catering",22],["Bar & drinks",24],["Program & hosting",12],["Staffing & coordination",8],["Contingency",10]]},
   tradeshow:{g:"business",label:"Trade-show booth",emoji:"🛠️",minHead:300,lead:120,cats:[["Venue",28],["AV & tech",24],["Marketing & PR",20],["Staffing & coordination",14],["Contingency",14]]},
+  /* software / product builds — no guests/venues; agile by default */
+  appdev:{g:"software",label:"App / software build",emoji:"📱",minHead:0,lead:90,cats:[["Engineering",46],["Design (UX/UI)",14],["QA & testing",12],["Infrastructure & tools",10],["Product & PM",8],["Contingency",10]]},
+  webapp:{g:"software",label:"Website / web app",emoji:"🌐",minHead:0,lead:75,cats:[["Engineering",44],["Design (UX/UI)",18],["QA & testing",12],["Infrastructure & hosting",8],["Content",8],["Contingency",10]]},
+  feature:{g:"software",label:"Product feature / MVP",emoji:"🧩",minHead:0,lead:60,cats:[["Engineering",50],["Design (UX/UI)",14],["QA & testing",14],["Infrastructure & tools",8],["Product & PM",6],["Contingency",8]]},
+  dataproj:{g:"software",label:"Data / AI project",emoji:"🤖",minHead:0,lead:90,cats:[["Engineering / ML",44],["Data & labeling",16],["Infrastructure & compute",14],["QA & evaluation",10],["Product & PM",8],["Contingency",8]]},
 };
+const isSoft=ev=>((TYPES[ev&&ev.type]||{}).g==="software");
 const CAT_KW = {"Venue":"event venue","Catering":"catering","Bar & drinks":"bartending service","Cake & desserts":"bakery cake","Photography":"event photographer","Videography":"videographer","Florals & decor":"florist","Entertainment (DJ/band)":"DJ for events","Kids entertainment":"kids party entertainer","Rentals & furniture":"party rentals","Transport":"party bus limo service","AV & tech":"AV production company","Staffing & coordination":"event staffing","Marketing & PR":"PR agency","Program & hosting":"event emcee host","Gifts & favors":"party favors gift shop","Activities & games":"party games entertainment"};
 const PAL=["--c1","--c2","--c3","--c4","--c5","--c6","--c8","--c7"];
 // project phases as fractions of the timeline (0 = project start, 1 = event day) + the phase's closing milestone
@@ -76,9 +82,12 @@ function apiErr(e,what){
 function computePlan(ev){
   const t=TYPES[ev.type]||TYPES.birthday;
   const perHead=ev.budget/Math.max(ev.guests,1);
-  let status="good",label="On budget";
-  if(perHead<t.minHead*.75){status="crit";label="Under‑funded";}
-  else if(perHead<t.minHead){status="warn";label="Tight budget";}
+  const soft=t.g==="software";
+  let status="good",label=soft?"Budgeted":"On budget";
+  if(!soft){
+    if(perHead<t.minHead*.75){status="crit";label="Under‑funded";}
+    else if(perHead<t.minHead){status="warn";label="Tight budget";}
+  }
   const totW=t.cats.reduce((a,[,w])=>a+w,0);
   const segs=t.cats.map(([nm,w],i)=>({nm,amount:(ev.alloc&&typeof ev.alloc[nm]==="number")?ev.alloc[nm]:ev.budget*w/totW,color:css(PAL[i%PAL.length])}));
   const allocated=segs.reduce((a,s)=>a+s.amount,0);
@@ -97,7 +106,7 @@ function computePlan(ev){
   const reached=phases.filter(p=>p.msDate<today).length+(event<today?1:0);
   const nextPhase=phases.find(p=>p.status!=="done");
   const topCats=segs.filter(s=>s.nm!=="Contingency").slice().sort((a,b)=>b.amount-a.amount).slice(0,3).map(s=>s.nm);
-  return{t,perHead,status,label,segs,allocated,event,start,span,phases,todayFrac,reached,total,nextPhase,topCats,daysTo:daysBetween(today,event),pct:Math.round(todayFrac*100)};
+  return{t,soft,perHead,status,label,segs,allocated,event,start,span,phases,todayFrac,reached,total,nextPhase,topCats,daysTo:daysBetween(today,event),pct:Math.round(todayFrac*100)};
 }
 const conic=segs=>{let a=0,p=[];segs.forEach(s=>{const b=a+s.pct*360;p.push(`${s.color} ${a.toFixed(2)}deg ${b.toFixed(2)}deg`);a=b;});return`conic-gradient(${p.join(",")})`;};
 
@@ -153,16 +162,26 @@ function renderEvents(){
 }
 
 /* ---------- Event plan ---------- */
-/* planning task backlog (fraction of timeline + category) — used by the Agile board */
-const TASKS=[
-  ["Define objectives & budget",0.04,"Concept"],["Confirm guest count & format",0.09,"Concept"],
-  ["Shortlist & tour venues",0.18,"Venue"],["Book venue & sign contract",0.27,"Venue"],["Lock the event date",0.30,"Venue"],
-  ["Select caterer & tasting",0.40,"Catering"],["Book AV / production",0.46,"Vendors"],["Book key vendors (photo, decor)",0.52,"Vendors"],
-  ["Design & send invitations",0.62,"Guests"],["Open registration / RSVPs",0.66,"Guests"],
-  ["Build run‑of‑show & agenda",0.74,"Logistics"],["Confirm final headcount",0.84,"Logistics"],["Finalize seating & logistics",0.90,"Logistics"],
-  ["Final walkthrough & rehearsal",0.96,"Prep"],["Event day execution",1.0,"Event"],
+/* ---------- Scrum: Product Backlog (story, epic, story points) — the project itself ---------- */
+const EVENT_BACKLOG=[
+  ["Finalize objectives & success metrics","Concept",3],["Set & approve the overall budget","Concept",2],
+  ["Shortlist & compare candidate venues","Venue",5],["Book venue & sign the contract","Venue",3],
+  ["Select caterer & confirm menu (tasting)","Catering",5],["Arrange AV / production setup","Production",5],
+  ["Book key vendors (photo, décor, entertainment)","Vendors",5],["Design branding & invitations","Marketing",3],
+  ["Launch registration / RSVP flow","Guests",5],["Build run‑of‑show & agenda","Program",3],["Confirm speakers / program content","Program",3],
+  ["Manage logistics (transport, signage, staffing)","Logistics",5],["Confirm final headcount & seating","Logistics",2],
+  ["Rehearsal / final walkthrough","Prep",3],["Execute event day","Event",8],
 ];
-const SPRINT_DAYS=14;
+const SOFTWARE_BACKLOG=[
+  ["Set up repo, CI/CD & environments","Infra",3],["Design core user flows & wireframes","Design",5],
+  ["Build authentication & user accounts","Engineering",5],["Build the core feature / main screens","Engineering",8],
+  ["Integrate database & APIs","Engineering",5],["Build secondary features","Engineering",5],["Add admin / settings screens","Engineering",3],
+  ["Write automated tests","QA",5],["UX polish & responsive design","Design",3],["Performance & security hardening","Engineering",5],
+  ["Ship beta & gather feedback","Product",3],["Fix bugs from beta feedback","Engineering",5],
+  ["Prepare launch & documentation","Product",3],["Production launch","Release",5],
+];
+const backlogFor=ev=>isSoft(ev)?SOFTWARE_BACKLOG:EVENT_BACKLOG;
+const VELOCITY=13;
 let planMode="timeline", selSprint=null, renaming=false, deleting=false, budgetEditing=false;
 
 function ganttHTML(p,weeks){
@@ -175,35 +194,44 @@ function ganttHTML(p,weeks){
     <div class="gantt">${rows}</div>
     <div class="g-legend"><span><i class="done"></i>Done</span><span><i class="now"></i>In progress</span><span><i class="up"></i>Upcoming</span><span><i class="tl"></i>Today</span><span>◆ Milestone</span></div>`;
 }
-function sprintData(ev){
+function scrumData(ev){
   const p=computePlan(ev),start=p.start,event=p.event,span=p.span;
   const today=new Date();today.setHours(0,0,0,0);
-  const tasks=TASKS.map(([title,frac,cat])=>({title,cat,due:addDays(start,Math.round(frac*span))}));
-  const currentTask=tasks.find(t=>t.due>=today);
-  tasks.forEach(t=>{t.col=t.due<today?"done":(t===currentTask?"doing":"todo");});
-  const n=Math.max(Math.ceil(span/SPRINT_DAYS),1),sprints=[];
-  for(let i=0;i<n;i++){
-    const s=addDays(start,i*SPRINT_DAYS); let e=addDays(start,(i+1)*SPRINT_DAYS); if(i===n-1&&e<event)e=event;
+  const items=backlogFor(ev).map((b,idx)=>({id:idx,title:b[0],epic:b[1],points:b[2]}));
+  // Sprint Planning: pack the ordered backlog into sprints by team velocity
+  const groups=[]; let cur=[],sum=0;
+  for(const it of items){ if(cur.length&&sum+it.points>VELOCITY){groups.push(cur);cur=[];sum=0;} cur.push(it);sum+=it.points; }
+  if(cur.length)groups.push(cur);
+  const n=groups.length, part=span/n;
+  const sprints=groups.map((its,i)=>{
+    const s=addDays(start,Math.round(i*part)), e=i===n-1?event:addDays(start,Math.round((i+1)*part));
     const status=e<=today?"done":(s<=today?"active":"upcoming");
-    const items=tasks.filter(t=>t.due>=s&&t.due<addDays(e, i===n-1?1:0));
-    const cats=[...new Set(items.map(t=>t.cat))];
-    sprints.push({i,name:"Sprint "+(i+1),start:s,end:e,status,tasks:items,goal:cats.length?("Focus: "+cats.join(", ")):"Buffer / catch‑up"});
-  }
-  const currentIdx=Math.max(sprints.findIndex(s=>s.status==="active"),0);
-  return {sprints,currentIdx};
+    const epics=[...new Set(its.map(t=>t.epic))];
+    return {i,name:"Sprint "+(i+1),start:s,end:e,status,items:its,points:its.reduce((a,t)=>a+t.points,0),goal:epics.join(" · "),increment:its.map(t=>t.title).join("; ")};
+  });
+  // item status (board columns): done sprints complete; current sprint splits by progress; future = backlog
+  sprints.forEach(sp=>{
+    if(sp.status==="done")sp.items.forEach(t=>t.col="done");
+    else if(sp.status==="upcoming")sp.items.forEach(t=>t.col="todo");
+    else{const prog=Math.min(Math.max(daysBetween(sp.start,today)/Math.max(daysBetween(sp.start,sp.end),1),0),1);const dc=Math.floor(prog*sp.items.length);sp.items.forEach((t,idx)=>t.col=idx<dc?"done":(idx===dc?"doing":"todo"));}
+  });
+  const totalPoints=items.reduce((a,t)=>a+t.points,0);
+  const donePoints=sprints.reduce((a,sp)=>a+sp.items.filter(t=>t.col==="done").reduce((x,t)=>x+t.points,0),0);
+  return {sprints,currentIdx:Math.max(sprints.findIndex(s=>s.status==="active"),0),totalPoints,donePoints};
 }
 function burndownHTML(sp){
-  const total=sp.tasks.length; if(!total) return '<div class="burn muted" style="font-size:12px;margin-top:16px">No tasks in this sprint (buffer).</div>';
+  const total=sp.points; if(!total) return "";
   const today=new Date();today.setHours(0,0,0,0);
-  const days=Math.max(daysBetween(sp.start,sp.end),1),W=520,H=120,pL=26,pB=20,pT=10,pR=10;
+  const days=Math.max(daysBetween(sp.start,sp.end),1),W=520,H=120,pL=28,pB=20,pT=10,pR=10;
   const x=d=>pL+(d/days)*(W-pL-pR), y=v=>pT+(1-v/total)*(H-pT-pB);
-  const lastDay=Math.min(Math.max(daysBetween(sp.start,today),0),days);
-  let pts=[]; for(let d=0;d<=lastDay;d++){const day=addDays(sp.start,d);pts.push(`${x(d).toFixed(0)},${y(sp.tasks.filter(t=>t.due>day).length).toFixed(0)}`);}
-  return `<div class="burn"><div class="muted" style="font-size:12px;margin-bottom:6px">Sprint burndown — tasks remaining</div>
+  const remNow=sp.items.filter(t=>t.col!=="done").reduce((a,t)=>a+t.points,0);
+  const lastDay=sp.status==="upcoming"?0:Math.min(Math.max(daysBetween(sp.start,today),0),days);
+  const remY=sp.status==="done"?0:remNow;
+  return `<div class="burn"><div class="muted" style="font-size:12px;margin-bottom:6px">Sprint burndown — story points remaining</div>
     <svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:520px">
       <line x1="${pL}" y1="${pT}" x2="${pL}" y2="${H-pB}" stroke="var(--border)"/><line x1="${pL}" y1="${H-pB}" x2="${W-pR}" y2="${H-pB}" stroke="var(--border)"/>
       <path d="M${x(0)},${y(total)} L${x(days)},${y(0)}" stroke="var(--faint)" stroke-dasharray="4 4" fill="none" stroke-width="1.5"/>
-      ${pts.length?`<path d="M${pts.join(" L")}" stroke="var(--teal)" fill="none" stroke-width="2.5"/>`:""}
+      <path d="M${x(0).toFixed(0)},${y(total).toFixed(0)} L${x(lastDay).toFixed(0)},${y(remY).toFixed(0)}" stroke="var(--teal)" fill="none" stroke-width="2.5"/>
       <text x="${pL-5}" y="${y(total)+4}" text-anchor="end" font-size="10" fill="var(--muted)">${total}</text>
       <text x="${pL-5}" y="${y(0)+4}" text-anchor="end" font-size="10" fill="var(--muted)">0</text>
       <text x="${pL}" y="${H-5}" font-size="10" fill="var(--muted)">${fmtDate(sp.start)}</text>
@@ -211,20 +239,28 @@ function burndownHTML(sp){
     </svg><div class="muted" style="font-size:11px"><span style="color:var(--teal)">■</span> actual &nbsp; <span style="color:var(--faint)">▦</span> ideal</div></div>`;
 }
 function boardHTML(ev){
-  const sd=sprintData(ev);
+  const sd=scrumData(ev);
   if(selSprint===null||selSprint>=sd.sprints.length) selSprint=sd.currentIdx;
-  const pills=sd.sprints.map(sp=>`<button class="sprint-pill ${sp.i===selSprint?"sel":""}" data-sprint="${sp.i}"><span class="sdot ${sp.status}"></span>${sp.name}</button>`).join("");
+  const pills=sd.sprints.map(sp=>`<button class="sprint-pill ${sp.i===selSprint?"sel":""}" data-sprint="${sp.i}"><span class="sdot ${sp.status}"></span>${sp.name} · ${sp.points}p</button>`).join("");
   const sp=sd.sprints[selSprint];
   const stPill=sp.status==="done"?'<span class="pill good">Completed</span>':sp.status==="active"?'<span class="pill warn">Active</span>':'<span class="pill" style="background:var(--surface-2);color:var(--muted)">Upcoming</span>';
   const cols=[["todo","To Do"],["doing","In Progress"],["done","Done"]];
   const board=cols.map(([c,label])=>{
-    const items=sp.tasks.filter(t=>t.col===c);
-    return `<div class="col ${c}"><h4>${label}<span>${items.length}</span></h4>${items.map(t=>`<div class="tcard"><div class="tt">${esc(t.title)}</div><div class="tc">${esc(t.cat)}</div><div class="td">due ${fmtDate(t.due)}</div></div>`).join("")||'<div class="muted" style="font-size:12px">—</div>'}</div>`;
+    const its=sp.items.filter(t=>t.col===c);
+    return `<div class="col ${c}"><h4>${label}<span>${its.reduce((a,t)=>a+t.points,0)} pts</span></h4>${its.map(t=>`<div class="tcard"><div class="tt">${esc(t.title)}</div><div class="tc">${esc(t.epic)} · ${t.points} pts</div></div>`).join("")||'<div class="muted" style="font-size:12px">—</div>'}</div>`;
   }).join("");
+  const all=sd.sprints.flatMap(s=>s.items.map(t=>({...t,sprint:s.i})));
+  const dot=st=>st==="done"?"var(--teal)":st==="doing"?"var(--warn)":"var(--faint)";
+  const backlog=`<div class="tbl-wrap" style="margin-top:8px"><table class="data" style="min-width:560px"><thead><tr><th>#</th><th>Backlog item (story)</th><th>Epic</th><th>Pts</th><th>Sprint</th><th>Status</th></tr></thead><tbody>${all.map((t,i)=>`<tr><td>${i+1}</td><td>${esc(t.title)}</td><td>${esc(t.epic)}</td><td class="tnum">${t.points}</td><td>S${t.sprint+1}</td><td><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${dot(t.col)};margin-right:6px"></span>${t.col==="done"?"Done":t.col==="doing"?"In progress":"To do"}</td></tr>`).join("")}</tbody></table></div>`;
   return `<div class="sprint-pills">${pills}</div>
-    <div class="sprint-meta"><strong style="font-family:var(--font-d);font-size:17px">${esc(sp.name)}</strong><span class="sg">${fmtDate(sp.start)} – ${fmtDate(sp.end)}</span>${stPill}</div>
-    <div class="sg" style="color:var(--muted);font-size:13px;margin-bottom:14px">🎯 ${esc(sp.goal)}</div>
-    <div class="board">${board}</div>${burndownHTML(sp)}`;
+    <div class="sprint-meta"><strong style="font-family:var(--font-d);font-size:17px">${esc(sp.name)}</strong><span class="sg">${fmtDate(sp.start)} – ${fmtDate(sp.end)} · ${sp.points} pts</span>${stPill}</div>
+    <div class="sg" style="color:var(--muted);font-size:13px;margin:4px 0 14px">🎯 Sprint goal: ${esc(sp.goal)}</div>
+    <div class="board">${board}</div>
+    <div class="sg" style="color:var(--muted);font-size:12.5px;margin-top:12px">📦 Increment at sprint end: ${esc(sp.increment)}</div>
+    ${burndownHTML(sp)}
+    <h3 style="margin:24px 0 2px;font-size:16px">Product backlog <span class="tag" style="margin-left:8px">${sd.totalPoints} pts · ${sd.donePoints} done</span></h3>
+    <div class="muted" style="font-size:12.5px;margin-bottom:6px">The whole project, ordered and sliced into the sprints above — the board is this backlog in motion.</div>
+    ${backlog}`;
 }
 function renderPlan(){
   const ev=current; if(!ev)return;
@@ -237,7 +273,14 @@ function renderPlan(){
     ? `<div class="vtoggle"><button class="${planMode==="timeline"?"on":""}" data-pmode="timeline">Timeline</button><button class="${planMode==="board"?"on":""}" data-pmode="board">Board</button></div>`
     : `<span class="pill" style="background:var(--surface-2);color:var(--muted)">${planMode==="timeline"?"Gantt timeline":"Scrum board"}</span>`;
   const body=planMode==="timeline"?ganttHTML(p,weeks):boardHTML(ev);
-  const subtitle=planMode==="timeline"?`Gantt · ${weeks} weeks to the event`:"Scrum — iterations, each with its own board & burndown";
+  const noun=p.soft?"launch":"event";
+  const subtitle=planMode==="timeline"?`Gantt · ${weeks} weeks to ${noun}`:"Scrum — Product Backlog delivered in sprints, each with its own board, goal & burndown";
+  // progress card: points-based in board mode (tied to the backlog), milestone-based on the timeline
+  const sc=planMode==="board"?scrumData(ev):null;
+  const progPct=sc?(sc.totalPoints?Math.round(sc.donePoints/sc.totalPoints*100):0):p.pct;
+  const progMain=sc?`${sc.donePoints} of ${sc.totalPoints} story points done · ${sc.sprints.length} sprints`:`${p.reached} of ${p.total} milestones reached`;
+  const progRight=sc?(sc.sprints[sc.currentIdx]?`Current · ${esc(sc.sprints[sc.currentIdx].name)}`:"Not started"):(p.nextPhase?`Next · ${esc(p.nextPhase.ms)}`:"All milestones reached");
+  const metaLine=p.soft?`${esc(t.label)} · target launch ${esc(longDate(p.event))}${ev.city?` · ${esc(ev.city)}`:""} · team of ${ev.guests}`:`${esc(t.label)} · ${esc(longDate(p.event))} · ${esc(ev.city)} · ${ev.guests} guests`;
   const head=renaming
     ? `<div class="page-head"><input id="renameInput" value="${esc(ev.name)}" style="max-width:440px;font-family:var(--font-d);font-size:22px"><div class="row-actions"><button class="gen" data-act="rename-save">Save</button><button class="ghost" data-act="rename-cancel">Cancel</button></div></div>`
     : `<div class="page-head"><h1>${esc(ev.name)}</h1><span class="pill ${p.status}">${p.label}</span><span class="pill" style="background:var(--surface-2);color:var(--muted)">${esc(METHODS[ev.methodology]||"Waterfall")}</span><div class="row-actions"><button class="ghost" data-act="rename">Rename</button><button class="ghost" data-act="delete">Delete</button></div></div>`;
@@ -245,15 +288,15 @@ function renderPlan(){
   $("v-plan").innerHTML=`
     <div class="crumb"><span data-act="back" style="cursor:pointer;text-decoration:underline">My events</span> / ${esc(ev.name)}</div>
     ${head}
-    <p class="page-sub">${esc(t.label)} · ${esc(longDate(p.event))} · ${esc(ev.city)} · ${ev.guests} guests</p>
+    <p class="page-sub">${metaLine}</p>
     ${delBar?`<div style="margin-bottom:18px">${delBar}</div>`:""}
     <div class="stack">
       <div class="card"><div class="card-pad">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap">
-          <div><div class="muted" style="font-size:13px">Plan progress</div><div class="prog-big">${p.pct}%</div><div class="muted" style="font-size:13px;margin-top:4px">${p.reached} of ${p.total} milestones reached</div></div>
-          <div style="text-align:right"><div class="muted" style="font-size:13px">Days to event</div><div class="prog-big">${Math.max(p.daysTo,0)}</div>${p.nextPhase?`<div class="muted" style="font-size:12.5px;margin-top:2px">Next · ${esc(p.nextPhase.ms)}</div>`:'<div class="muted" style="font-size:12.5px;margin-top:2px">All milestones reached</div>'}</div>
+          <div><div class="muted" style="font-size:13px">Plan progress</div><div class="prog-big">${progPct}%</div><div class="muted" style="font-size:13px;margin-top:4px">${progMain}</div></div>
+          <div style="text-align:right"><div class="muted" style="font-size:13px">Days to ${noun}</div><div class="prog-big">${Math.max(p.daysTo,0)}</div><div class="muted" style="font-size:12.5px;margin-top:2px">${progRight}</div></div>
         </div>
-        <div class="bar" style="margin-top:16px"><i style="width:${p.pct}%"></i></div>
+        <div class="bar" style="margin-top:16px"><i style="width:${progPct}%"></i></div>
       </div></div>
       <div class="card"><div class="card-pad">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h3 style="margin:0">Project schedule</h3>${toggle}</div>
@@ -291,7 +334,7 @@ function renderBudget(){
   const over=p.allocated>ev.budget;
   const allocLine = p.allocated===ev.budget ? "" :
     `<div class="muted" style="font-size:12.5px;margin-top:12px">Allocated <b style="color:var(--fg)">${fmt(p.allocated)}</b> of ${fmt(ev.budget)} · ${over?`<span style="color:var(--crit)">over by ${fmt(p.allocated-ev.budget)}</span>`:`${fmt(ev.budget-p.allocated)} unallocated`}</div>`;
-  const st={good:"The budget comfortably covers this event.",warn:"Workable, but little room for upgrades or surprises.",crit:"Below the benchmark for this event — expect to cut scope or raise budget."}[p.status];
+  const st=p.soft?"Budget allocated across the delivery team & infrastructure.":{good:"The budget comfortably covers this event.",warn:"Workable, but little room for upgrades or surprises.",crit:"Below the benchmark for this event — expect to cut scope or raise budget."}[p.status];
   $("v-budget").innerHTML=`${crumb}
     <div class="page-head"><h1>Every expense in view</h1><div class="row-actions"><button class="ghost" data-act="budget-edit">Edit budget</button></div></div>
     <p class="page-sub">${esc(ev.name)} · budget allocated by category.</p>
@@ -311,7 +354,7 @@ function renderBudget(){
           </tbody></table>
         </div>
         ${allocLine}
-        <div class="alert ${p.status==="good"?"good":"warn"}">${p.status==="good"?'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>':'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 9v4m0 4h.01M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'}<div><b>${p.status==="good"?"Budget check passed.":"Budget alert."}</b> ${st} <span style="opacity:.8">(Our benchmark ≈ ${fmt(p.t.minHead)} per guest for a ${esc(p.t.label.toLowerCase())}.)</span></div></div>
+        <div class="alert ${p.status==="good"?"good":"warn"}">${p.status==="good"?'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>':'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 9v4m0 4h.01M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'}<div><b>${p.status==="good"?"Budget check passed.":"Budget alert."}</b> ${st} ${p.soft?'<span style="opacity:.8">(Allocated across engineering, design, QA, infrastructure & delivery.)</span>':`<span style="opacity:.8">(Our benchmark ≈ ${fmt(p.t.minHead)} per guest for a ${esc(p.t.label.toLowerCase())}.)</span>`}</div></div>
       </div></div>
     </div>`;
 }
@@ -319,6 +362,14 @@ function renderBudget(){
 /* ---------- Vendors (live) ---------- */
 function renderVendors(){
   const ev=current; if(!ev)return;
+  if(isSoft(ev)){
+    $("v-vendors").innerHTML=`
+      <div class="crumb"><span data-act="back" style="cursor:pointer;text-decoration:underline">My events</span> / ${esc(ev.name)}</div>
+      <div class="page-head"><h1>Vendors</h1></div>
+      <p class="page-sub">${esc(ev.name)}</p>
+      <div class="card"><div class="card-pad"><div class="note">Vendors &amp; venues apply to in‑person events. This is a software project — manage tools, services and hosting in your own stack, and track that spend under <b>Budget → Infrastructure &amp; tools</b>.</div></div></div>`;
+    return;
+  }
   $("v-vendors").innerHTML=`
     <div class="crumb">My events / ${esc(ev.name)}</div>
     <div class="page-head"><h1>Find the right fit</h1></div>
@@ -489,11 +540,12 @@ $("signinForm").addEventListener("submit",e=>{e.preventDefault();$("v-signin").h
 (function init(){
   try{document.documentElement.setAttribute("data-theme","light");}catch(e){}
   loadState();
-  const sel=$("fType"),groups={personal:"Personal & social · 个人/社交",business:"Business · 商务"};let html="";
-  for(const g of ["personal","business"]){html+=`<optgroup label="${groups[g]}">`;for(const k in TYPES)if(TYPES[k].g===g)html+=`<option value="${k}">${TYPES[k].emoji} ${TYPES[k].label}</option>`;html+="</optgroup>";}
+  const sel=$("fType"),groups={personal:"Personal & social · 个人/社交",business:"Business events · 商务活动",software:"Software / product · 软件产品"};let html="";
+  for(const g of ["personal","business","software"]){html+=`<optgroup label="${groups[g]}">`;for(const k in TYPES)if(TYPES[k].g===g)html+=`<option value="${k}">${TYPES[k].emoji} ${TYPES[k].label}</option>`;html+="</optgroup>";}
   sel.innerHTML=html;sel.value="wedding";
-  $("fDate").value=addDays(new Date(),TYPES[sel.value].lead).toISOString().slice(0,10);
-  sel.addEventListener("change",()=>{$("fDate").value=addDays(new Date(),TYPES[sel.value].lead).toISOString().slice(0,10);});
+  const syncType=()=>{$("fDate").value=addDays(new Date(),TYPES[sel.value].lead).toISOString().slice(0,10);if(TYPES[sel.value].g==="software"&&$("fMethod"))$("fMethod").value="scrum";};
+  syncType();
+  sel.addEventListener("change",syncType);
   const cw=$("exChips"); EXAMPLES.forEach(x=>{const b=document.createElement("button");b.type="button";b.className="chip";b.textContent=x;b.onclick=()=>{$("aiText").value=x;$("aiText").focus();};cw.appendChild(b);});
   updateNavScope();
 })();
