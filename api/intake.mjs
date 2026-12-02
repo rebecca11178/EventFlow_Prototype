@@ -25,9 +25,12 @@ Return ONLY a JSON object of this shape:
     "notes": short string of other requests (may keep the user's language)
   },
   "missing": array of important field names the brief did NOT specify,
-  "followups": array of up to 3 { "field": string, "question": string } — ONE short clarifying question each, written in the SAME language as the brief, ONLY for important missing details.
+  "followups": array of up to 3 { "field": string, "question": string } — ONE short clarifying question each, written in the SAME language as the brief, ONLY for important missing details,
+  "methodology": one of "waterfall","hybrid","agile","scrum" — the project-management approach that best fits this event,
+  "methodologyReason": one short sentence (SAME language as the brief) saying why that approach fits.
 }
 Rules: For weddings and religious/cultural ceremonies, if "religion", "officiant" or "style" is not stated, add a followup for it. Keep questions short and friendly. Do not invent facts — leave unknown fields "".
+Methodology guidance: a one-off event with a fixed date and well-known steps fits "waterfall"; an event with a fixed date but evolving scope fits "hybrid"; highly iterative or experimental work fits "agile"/"scrum". Most single events are "waterfall" or "hybrid".
 Brief:
 ${text}`;
   try {

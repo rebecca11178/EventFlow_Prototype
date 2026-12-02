@@ -102,7 +102,9 @@ textarea{resize:vertical;min-height:60px}input:focus,select:focus,textarea:focus
 .events-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}@media(max-width:680px){.events-grid{grid-template-columns:1fr}}
 .ev{border:1px solid var(--border);border-radius:16px;background:var(--surface);box-shadow:var(--shadow);overflow:hidden;cursor:pointer;transition:transform .12s,box-shadow .12s}
 .ev:hover{transform:translateY(-2px);box-shadow:0 8px 28px rgba(60,40,25,.14)}
-.ev .top{padding:16px 18px;border-bottom:1px solid var(--border)}
+.ev .top{padding:16px 18px;border-bottom:1px solid var(--border);position:relative}
+.ev-del{position:absolute;top:10px;right:10px;width:24px;height:24px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:15px;line-height:1;display:grid;place-items:center;opacity:0;transition:opacity .12s}
+.ev:hover .ev-del{opacity:1}.ev-del:hover{border-color:var(--crit);color:var(--crit)}
 .ev .nm{font-family:var(--font-d);font-size:19px;font-weight:600;letter-spacing:-.01em}
 .ev .meta{font-size:13px;color:var(--muted);margin-top:3px}
 .ev .body{padding:14px 18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
@@ -292,8 +294,9 @@ table.data td.tenant{font-weight:600}table.data td .mini{font-size:11.5px;color:
           </div>
           <div class="two">
             <div class="fld"><span class="lab">Date · 日期</span><input id="fDate" type="date"></div>
-            <div class="fld"><span class="lab">Notes · 风格/宗教/主持</span><input id="fNotes" placeholder="style, religion, officiant…"></div>
+            <div class="fld"><span class="lab">Delivery approach · 方法论</span><select id="fMethod"><option value="waterfall">Waterfall (phased)</option><option value="hybrid">Hybrid</option><option value="agile">Agile</option><option value="scrum">Scrum</option></select></div>
           </div>
+          <div class="fld"><span class="lab">Notes · 风格/宗教/主持</span><input id="fNotes" placeholder="style, religion, officiant…"></div>
           <button class="gen block" id="createBtn" type="button">Create event &amp; build plan</button>
         </div></div>
       </div>

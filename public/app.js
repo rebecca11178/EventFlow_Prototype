@@ -102,10 +102,15 @@ const conic=segs=>{let a=0,p=[];segs.forEach(s=>{const b=a+s.pct*360;p.push(`${s
 
 /* ---------- state ---------- */
 let EVENTS=[
-  {id:"e1",name:"Summer Leadership Summit",type:"conference",guests:120,budget:28500,city:"New York, NY",date:"2027-02-05",notes:"Executive offsite, AV-heavy, plated dinner"},
-  {id:"e2",name:"Autumn Donor Gala",type:"gala",guests:260,budget:140000,city:"Chicago, IL",date:"2027-06-20",notes:"Black-tie, live auction"},
-  {id:"e3",name:"Harborline Product Launch",type:"launch",guests:300,budget:180000,city:"Austin, TX",date:"2027-01-15",notes:"Press event, big AV, demo stations"},
+  {id:"e1",name:"Summer Leadership Summit",type:"conference",guests:120,budget:28500,city:"New York, NY",date:"2027-02-05",notes:"Executive offsite, AV-heavy, plated dinner",methodology:"hybrid"},
+  {id:"e2",name:"Autumn Donor Gala",type:"gala",guests:260,budget:140000,city:"Chicago, IL",date:"2027-06-20",notes:"Black-tie, live auction",methodology:"waterfall"},
+  {id:"e3",name:"Harborline Product Launch",type:"launch",guests:300,budget:180000,city:"Austin, TX",date:"2027-01-15",notes:"Press event, big AV, demo stations",methodology:"scrum"},
 ];
+const METHODS={waterfall:"Waterfall",agile:"Agile",scrum:"Scrum",hybrid:"Hybrid"};
+const methodDefault=ev=>(ev&&(ev.methodology==="agile"||ev.methodology==="scrum"))?"board":"timeline";
+const LS="eventflow_v1";
+function saveState(){try{localStorage.setItem(LS,JSON.stringify({EVENTS,ENT}));}catch(e){}}
+function loadState(){try{const s=JSON.parse(localStorage.getItem(LS)||"null");if(s){if(Array.isArray(s.EVENTS)&&s.EVENTS.length)EVENTS=s.EVENTS;if(Array.isArray(s.ENT)&&s.ENT.length)ENT=s.ENT;}}catch(e){}}
 let current=null;
 let ENT=[
   {event:"Harborline Summit 2027",tenant:"Harborline Events",guests:640,budget:310000,status:"live",golive:"Live"},
@@ -138,7 +143,7 @@ function renderEvents(){
   $("eventsGrid").innerHTML=EVENTS.map(ev=>{
     const p=computePlan(ev),t=TYPES[ev.type]||TYPES.birthday;
     return `<div class="ev" data-ev="${esc(ev.id)}">
-      <div class="top"><div class="nm">${esc(t.emoji)} ${esc(ev.name)}</div><div class="meta">${esc(longDate(p.event))} · ${esc(ev.city)} · ${ev.guests} guests</div></div>
+      <div class="top"><button class="ev-del" data-del="${esc(ev.id)}" title="Delete event" aria-label="Delete">×</button><div class="nm">${esc(t.emoji)} ${esc(ev.name)}</div><div class="meta">${esc(longDate(p.event))} · ${esc(ev.city)} · ${ev.guests} guests · ${esc(METHODS[ev.methodology]||"Waterfall")}</div></div>
       <div class="body">
         <div class="stat"><div class="k">Budget</div><div class="v tnum">${fmt(ev.budget)}</div></div>
         <div class="prog"><div class="pl"><span>Plan progress</span><span>${p.pct}%</span></div><div class="bar"><i style="width:${p.pct}%"></i></div></div>
@@ -157,7 +162,7 @@ const TASKS=[
   ["Final walkthrough & rehearsal",0.96,"Prep"],["Event day execution",1.0,"Event"],
 ];
 const SPRINT_DAYS=14;
-let planMode="timeline", selSprint=null;
+let planMode="timeline", selSprint=null, renaming=false, deleting=false;
 
 function ganttHTML(p,weeks){
   const rows=p.phases.map(ph=>{
@@ -226,10 +231,15 @@ function renderPlan(){
   const toggle=`<div class="vtoggle"><button class="${planMode==="timeline"?"on":""}" data-pmode="timeline">Timeline</button><button class="${planMode==="board"?"on":""}" data-pmode="board">Board (Agile)</button></div>`;
   const body=planMode==="timeline"?ganttHTML(p,weeks):boardHTML(ev);
   const subtitle=planMode==="timeline"?`Gantt · ${weeks} weeks to the event`:"Scrum — iterations, each with its own board & burndown";
+  const head=renaming
+    ? `<div class="page-head"><input id="renameInput" value="${esc(ev.name)}" style="max-width:440px;font-family:var(--font-d);font-size:22px"><div class="row-actions"><button class="gen" data-act="rename-save">Save</button><button class="ghost" data-act="rename-cancel">Cancel</button></div></div>`
+    : `<div class="page-head"><h1>${esc(ev.name)}</h1><span class="pill ${p.status}">${p.label}</span><span class="pill" style="background:var(--surface-2);color:var(--muted)">${esc(METHODS[ev.methodology]||"Waterfall")}</span><div class="row-actions"><button class="ghost" data-act="rename">Rename</button><button class="ghost" data-act="delete">Delete</button></div></div>`;
+  const delBar=deleting?`<div class="note err" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">Delete “${esc(ev.name)}”? This can't be undone.<span style="display:flex;gap:8px"><button class="gen" data-act="del-confirm" style="background:var(--crit)">Delete event</button><button class="ghost" data-act="del-cancel">Cancel</button></span></div>`:"";
   $("v-plan").innerHTML=`
-    <div class="crumb">My events / ${esc(ev.name)}</div>
-    <div class="page-head"><h1>${esc(ev.name)}</h1><span class="pill ${p.status}">${p.label}</span></div>
+    <div class="crumb"><span data-act="back" style="cursor:pointer;text-decoration:underline">My events</span> / ${esc(ev.name)}</div>
+    ${head}
     <p class="page-sub">${esc(t.label)} · ${esc(longDate(p.event))} · ${esc(ev.city)} · ${ev.guests} guests</p>
+    ${delBar?`<div style="margin-bottom:18px">${delBar}</div>`:""}
     <div class="stack">
       <div class="card"><div class="card-pad">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap">
@@ -352,7 +362,7 @@ $("entBtn").addEventListener("click",async()=>{
   $("entBtn").disabled=true;$("entBtnTxt").innerHTML='<span class="spin"></span>';$("entMsg").hidden=true;
   try{
     const d=await api("/api/portfolio",{portfolio:ENT,instruction:cmd});
-    if(Array.isArray(d.portfolio)&&d.portfolio.length){ENT=d.portfolio;renderWorkspace();entNote(`<b>Updated · 已更新:</b> ${esc(cmd)}`);$("entCmd").value="";}
+    if(Array.isArray(d.portfolio)&&d.portfolio.length){ENT=d.portfolio;renderWorkspace();saveState();entNote(`<b>Updated · 已更新:</b> ${esc(cmd)}`);$("entCmd").value="";}
     else entNote("Couldn't apply that — try rephrasing. · 没能执行,换个说法。",true);
   }catch(e){entNote(apiErr(e,"update"),true);}
   finally{$("entBtn").disabled=false;$("entBtnTxt").textContent="✦ Update";}
@@ -389,7 +399,9 @@ $("aiBtn").addEventListener("click",async()=>{
   try{
     const d=await api("/api/intake",{text,types:TYPESET});
     const f=d.fields||{}; fillFields(f);
-    aiNote(`<b>AI understood · 已识别:</b> ${esc(TYPES[$("fType").value].label)} · ${$("fGuests").value} guests · ${fmt($("fBudget").value)}`+( $("fCity").value?` · ${esc($("fCity").value)}`:""));
+    let mLine=""; const mm=String(d.methodology||"").toLowerCase();
+    if(METHODS[mm]&&$("fMethod")){$("fMethod").value=mm; mLine=`<br><b>Suggested approach · 建议方法:</b> ${METHODS[mm]}${d.methodologyReason?` — ${esc(d.methodologyReason)}`:""} <span style="color:var(--faint)">(不同意可在下方改)</span>`;}
+    aiNote(`<b>AI understood · 已识别:</b> ${esc(TYPES[$("fType").value].label)} · ${$("fGuests").value} guests · ${fmt($("fBudget").value)}`+( $("fCity").value?` · ${esc($("fCity").value)}`:"")+mLine);
     showFollowups(d.followups);
   }catch(e){aiNote(apiErr(e,"intake"),true);}
   finally{$("aiBtn").disabled=false;$("aiTxt").textContent="✦ Plan it with AI";}
@@ -399,20 +411,32 @@ const EXAMPLES=["给 120 人办一场天主教婚礼,预算五万,在芝加哥,�
 function readCreate(){
   const type=$("fType").value;
   const name=$("fName").value.trim()||`${TYPES[type].label} · ${($("fCity").value||"").split(",")[0]||"Event"}`;
-  return {id:"e"+Date.now(),name,type,guests:Math.max(parseInt($("fGuests").value)||2,2),budget:Math.max(parseFloat($("fBudget").value)||0,0),date:$("fDate").value,city:$("fCity").value.trim(),notes:$("fNotes").value.trim()};
+  return {id:"e"+Date.now(),name,type,guests:Math.max(parseInt($("fGuests").value)||2,2),budget:Math.max(parseFloat($("fBudget").value)||0,0),date:$("fDate").value,city:$("fCity").value.trim(),notes:$("fNotes").value.trim(),methodology:($("fMethod")&&$("fMethod").value)||"waterfall"};
 }
 $("createBtn").addEventListener("click",()=>{
-  const ev=readCreate(); EVENTS.unshift(ev); current=ev; updateNavScope(); showView("plan");
+  const ev=readCreate(); EVENTS.unshift(ev); current=ev; selSprint=null; renaming=false; deleting=false; planMode=methodDefault(ev); saveState(); updateNavScope(); showView("plan");
 });
 
 /* ---------- events / nav / auth ---------- */
 document.addEventListener("click",e=>{
+  const del=e.target.closest(".ev-del[data-del]");
+  if(del){e.stopPropagation();const id=del.dataset.del;EVENTS=EVENTS.filter(x=>x.id!==id);if(current&&current.id===id)current=null;saveState();updateNavScope();renderEvents();return;}
   const card=e.target.closest(".ev[data-ev]");
-  if(card){current=EVENTS.find(x=>x.id===card.dataset.ev)||null;selSprint=null;updateNavScope();showView("plan");return;}
+  if(card){current=EVENTS.find(x=>x.id===card.dataset.ev)||null;selSprint=null;renaming=false;deleting=false;planMode=methodDefault(current);updateNavScope();showView("plan");return;}
   const pm=e.target.closest("[data-pmode]");
   if(pm){planMode=pm.dataset.pmode;renderPlan();return;}
   const spb=e.target.closest("[data-sprint]");
   if(spb){selSprint=+spb.dataset.sprint;renderPlan();return;}
+  const act=e.target.closest("[data-act]");
+  if(act){const a=act.dataset.act;
+    if(a==="back"){showView("events");return;}
+    if(a==="rename"){renaming=true;renderPlan();const inp=$("renameInput");if(inp){inp.focus();inp.addEventListener("keydown",ev=>{if(ev.key==="Enter"){current.name=inp.value.trim()||current.name;renaming=false;saveState();renderPlan();}if(ev.key==="Escape"){renaming=false;renderPlan();}});}return;}
+    if(a==="rename-save"){const inp=$("renameInput");if(inp)current.name=inp.value.trim()||current.name;renaming=false;saveState();renderPlan();return;}
+    if(a==="rename-cancel"){renaming=false;renderPlan();return;}
+    if(a==="delete"){deleting=true;renderPlan();return;}
+    if(a==="del-cancel"){deleting=false;renderPlan();return;}
+    if(a==="del-confirm"){EVENTS=EVENTS.filter(x=>x.id!==current.id);current=null;deleting=false;saveState();updateNavScope();showView("events");return;}
+  }
   const nav=e.target.closest("#nav a[data-view]");
   if(nav){if(nav.classList.contains("dis"))return;showView(nav.dataset.view);return;}
 });
@@ -424,6 +448,7 @@ $("signinForm").addEventListener("submit",e=>{e.preventDefault();$("v-signin").h
 /* ---------- init ---------- */
 (function init(){
   try{document.documentElement.setAttribute("data-theme","light");}catch(e){}
+  loadState();
   const sel=$("fType"),groups={personal:"Personal & social · 个人/社交",business:"Business · 商务"};let html="";
   for(const g of ["personal","business"]){html+=`<optgroup label="${groups[g]}">`;for(const k in TYPES)if(TYPES[k].g===g)html+=`<option value="${k}">${TYPES[k].emoji} ${TYPES[k].label}</option>`;html+="</optgroup>";}
   sel.innerHTML=html;sel.value="wedding";
