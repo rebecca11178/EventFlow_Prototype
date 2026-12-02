@@ -74,8 +74,7 @@ function computePlan(ev){
   const segs=t.cats.map(([nm,w],i)=>({nm,pct:w/totW,amount:ev.budget*w/totW,color:css(PAL[i%PAL.length])}));
   const today=new Date();today.setHours(0,0,0,0);
   const event=ev.date?new Date(ev.date+"T00:00:00"):addDays(today,t.lead);
-  const totalLead=Math.max(daysBetween(today,event),1),span=Math.min(totalLead,t.lead);
-  const tl=MILES.map(([f,task,sub])=>{const when=addDays(event,-Math.round(f*span*(totalLead>=t.lead?1:totalLead/t.lead)));return{task,sub,date:when,done:when<today};});
+  const tl=MILES.map(([f,task,sub])=>{const when=addDays(event,-Math.round(f*t.lead));return{task,sub,date:when,done:when<today};});
   const ni=tl.findIndex(x=>!x.done);if(ni>=0)tl[ni].now=true;
   const done=tl.filter(x=>x.done).length;
   const topCats=segs.filter(s=>s.nm!=="Contingency").slice().sort((a,b)=>b.amount-a.amount).slice(0,3).map(s=>s.nm);
@@ -85,9 +84,9 @@ const conic=segs=>{let a=0,p=[];segs.forEach(s=>{const b=a+s.pct*360;p.push(`${s
 
 /* ---------- state ---------- */
 let EVENTS=[
-  {id:"e1",name:"Summer Leadership Summit",type:"conference",guests:120,budget:28500,city:"New York, NY",date:"2027-06-18",notes:"Executive offsite, AV-heavy, plated dinner"},
-  {id:"e2",name:"Autumn Donor Gala",type:"gala",guests:260,budget:140000,city:"Chicago, IL",date:"2027-10-09",notes:"Black-tie, live auction"},
-  {id:"e3",name:"Harborline Product Launch",type:"launch",guests:300,budget:180000,city:"Austin, TX",date:"2027-04-22",notes:"Press event, big AV, demo stations"},
+  {id:"e1",name:"Summer Leadership Summit",type:"conference",guests:120,budget:28500,city:"New York, NY",date:"2027-02-05",notes:"Executive offsite, AV-heavy, plated dinner"},
+  {id:"e2",name:"Autumn Donor Gala",type:"gala",guests:260,budget:140000,city:"Chicago, IL",date:"2027-06-20",notes:"Black-tie, live auction"},
+  {id:"e3",name:"Harborline Product Launch",type:"launch",guests:300,budget:180000,city:"Austin, TX",date:"2027-01-15",notes:"Press event, big AV, demo stations"},
 ];
 let current=null;
 let ENT=[
@@ -327,6 +326,7 @@ $("signinForm").addEventListener("submit",e=>{e.preventDefault();$("v-signin").h
 
 /* ---------- init ---------- */
 (function init(){
+  try{document.documentElement.setAttribute("data-theme","light");}catch(e){}
   const sel=$("fType"),groups={personal:"Personal & social · 个人/社交",business:"Business · 商务"};let html="";
   for(const g of ["personal","business"]){html+=`<optgroup label="${groups[g]}">`;for(const k in TYPES)if(TYPES[k].g===g)html+=`<option value="${k}">${TYPES[k].emoji} ${TYPES[k].label}</option>`;html+="</optgroup>";}
   sel.innerHTML=html;sel.value="wedding";
