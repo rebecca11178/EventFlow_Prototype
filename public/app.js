@@ -1,5 +1,6 @@
-/* EventFlow AI — frontend. Budget/timeline computed locally; intake, live
-   venues/vendors and enterprise updates come from the /api serverless routes. */
+/* EventFlow AI — MVP app. Sign in → My events → Create → Event plan / Budget /
+   Vendors / Workspace. Budget & timeline computed locally; intake, live
+   venues/vendors and workspace updates come from the /api serverless routes. */
 
 const TYPES = {
   wedding:{g:"personal",label:"Wedding",emoji:"💍",minHead:250,lead:120,cats:[["Venue",25],["Catering",27],["Photography",10],["Florals & decor",13],["Entertainment (DJ/band)",10],["Staffing & coordination",5],["Contingency",10]]},
@@ -36,16 +37,10 @@ const TYPES = {
   networking:{g:"business",label:"Networking mixer",emoji:"🤝",minHead:80,lead:30,cats:[["Venue",24],["Catering",22],["Bar & drinks",24],["Program & hosting",12],["Staffing & coordination",8],["Contingency",10]]},
   tradeshow:{g:"business",label:"Trade-show booth",emoji:"🛠️",minHead:300,lead:120,cats:[["Venue",28],["AV & tech",24],["Marketing & PR",20],["Staffing & coordination",14],["Contingency",14]]},
 };
-// map a budget category to a Google-Places search keyword
-const CAT_KW = {
-  "Venue":"event venue","Catering":"catering","Bar & drinks":"bartending service","Cake & desserts":"bakery cake",
-  "Photography":"event photographer","Videography":"videographer","Florals & decor":"florist","Entertainment (DJ/band)":"DJ for events",
-  "Kids entertainment":"kids party entertainer","Rentals & furniture":"party rentals","Transport":"party bus limo service",
-  "AV & tech":"AV production company","Staffing & coordination":"event staffing","Marketing & PR":"PR agency",
-  "Program & hosting":"event emcee host","Gifts & favors":"party favors gift shop","Activities & games":"party games entertainment",
-};
+const CAT_KW = {"Venue":"event venue","Catering":"catering","Bar & drinks":"bartending service","Cake & desserts":"bakery cake","Photography":"event photographer","Videography":"videographer","Florals & decor":"florist","Entertainment (DJ/band)":"DJ for events","Kids entertainment":"kids party entertainer","Rentals & furniture":"party rentals","Transport":"party bus limo service","AV & tech":"AV production company","Staffing & coordination":"event staffing","Marketing & PR":"PR agency","Program & hosting":"event emcee host","Gifts & favors":"party favors gift shop","Activities & games":"party games entertainment"};
 const PAL=["--c1","--c2","--c3","--c4","--c5","--c6","--c8","--c7"];
-const MILES=[[1,"Book venue & lock the date"],[.62,"Confirm catering & key vendors"],[.45,"Send invitations / open registration"],[.30,"Finalize vendor contracts"],[.12,"Confirm final headcount"],[.03,"Final walkthrough & run‑of‑show"],[0,"Event day"]];
+const MILES=[[1,"Book venue & lock the date","Venue and setup"],[.62,"Confirm catering & key vendors","Catering"],[.45,"Send invitations / open registration","Guests"],[.30,"Finalize vendor contracts","Vendors"],[.12,"Confirm final headcount","Catering"],[.03,"Final walkthrough & run-of-show","Production"],[0,"Event day","—"]];
+
 const $=id=>document.getElementById(id);
 const fmt=n=>"$"+Math.round(n).toLocaleString("en-US");
 const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -53,6 +48,7 @@ const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;"
 const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x;};
 const daysBetween=(a,b)=>Math.round((b-a)/864e5);
 const fmtDate=d=>d.toLocaleDateString("en-US",{month:"short",day:"numeric"});
+const longDate=d=>d.toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"});
 
 async function api(path,body){
   const r=await fetch(path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
@@ -67,127 +63,210 @@ function apiErr(e,what){
   return `Couldn't load ${what}. ${esc(e.message||"")}`;
 }
 
-/* ---------- planning engine (local) ---------- */
-function computePlan(inp){
-  const t=TYPES[inp.type]||TYPES.birthday;
-  const perHead=inp.budget/Math.max(inp.guests,1);
+/* ---------- engine ---------- */
+function computePlan(ev){
+  const t=TYPES[ev.type]||TYPES.birthday;
+  const perHead=ev.budget/Math.max(ev.guests,1);
   let status="good",label="On budget";
   if(perHead<t.minHead*.75){status="crit";label="Under‑funded";}
   else if(perHead<t.minHead){status="warn";label="Tight budget";}
   const totW=t.cats.reduce((a,[,w])=>a+w,0);
-  const segs=t.cats.map(([nm,w],i)=>({nm,pct:w/totW,amount:inp.budget*w/totW,color:css(PAL[i%PAL.length])}));
+  const segs=t.cats.map(([nm,w],i)=>({nm,pct:w/totW,amount:ev.budget*w/totW,color:css(PAL[i%PAL.length])}));
   const today=new Date();today.setHours(0,0,0,0);
-  const event=inp.date?new Date(inp.date+"T00:00:00"):addDays(today,t.lead);
+  const event=ev.date?new Date(ev.date+"T00:00:00"):addDays(today,t.lead);
   const totalLead=Math.max(daysBetween(today,event),1),span=Math.min(totalLead,t.lead);
-  const tl=MILES.map(([f,task])=>{const when=addDays(event,-Math.round(f*span*(totalLead>=t.lead?1:totalLead/t.lead)));return{task,date:when,done:when<today};});
+  const tl=MILES.map(([f,task,sub])=>{const when=addDays(event,-Math.round(f*span*(totalLead>=t.lead?1:totalLead/t.lead)));return{task,sub,date:when,done:when<today};});
   const ni=tl.findIndex(x=>!x.done);if(ni>=0)tl[ni].now=true;
+  const done=tl.filter(x=>x.done).length;
   const topCats=segs.filter(s=>s.nm!=="Contingency").slice().sort((a,b)=>b.amount-a.amount).slice(0,3).map(s=>s.nm);
-  return{t,perHead,status,label,segs,event,tl,topCats,daysTo:daysBetween(today,event)};
+  return{t,perHead,status,label,segs,event,tl,topCats,daysTo:daysBetween(today,event),done,total:tl.length,pct:Math.round(done/tl.length*100)};
 }
 const conic=segs=>{let a=0,p=[];segs.forEach(s=>{const b=a+s.pct*360;p.push(`${s.color} ${a.toFixed(2)}deg ${b.toFixed(2)}deg`);a=b;});return`conic-gradient(${p.join(",")})`;};
 
-let CURRENT=null;
-function renderPlan(inp){
-  CURRENT=inp;
-  const p=computePlan(inp);
-  const st={good:"The budget comfortably covers this event.",warn:"Workable, but little room for upgrades or surprises.",crit:"Below the typical spend for this event — expect to cut scope or raise budget."}[p.status];
-  $("plan").innerHTML=`
-    <div class="planhead"><div><h2>${esc(p.t.emoji)} ${esc(p.t.label)} · ${inp.guests} guests</h2>
-      <div class="meta">${esc(inp.city)||"—"} · ${p.event.toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"})}</div></div>
-      <span class="pill ${p.status}" style="margin-left:auto"><span class="dot"></span>${p.label}</span></div>
-    <div class="tiles">
-      <div class="tile"><div class="k">Per guest</div><div class="v tnum">${fmt(p.perHead)}</div></div>
-      <div class="tile"><div class="k">Days to event</div><div class="v tnum">${p.daysTo}</div></div>
-      <div class="tile"><div class="k">Top categories</div><div class="v tnum">${p.topCats.length}</div></div>
-      <div class="tile"><div class="k">Milestones</div><div class="v tnum">${p.tl.length}</div></div>
-    </div>
-    <div class="card"><div class="card-pad">
-      <h3>Budget allocation <span class="tag">${fmt(inp.budget)} total</span></h3>
-      <div class="budget-row" style="margin-top:16px">
-        <div class="donut" style="background:${conic(p.segs)}"><div class="lbl"><div class="t">per guest</div><div class="n tnum">${fmt(p.perHead)}</div></div></div>
-        <div class="legend">${p.segs.map(s=>`<div class="leg"><span class="sw" style="background:${s.color}"></span><span class="nm">${esc(s.nm)}</span><span class="amt tnum">${fmt(s.amount)}</span><span class="pc">${Math.round(s.pct*100)}%</span></div>`).join("")}</div>
-      </div>
-      <div class="alert ${p.status==="good"?"good":"warn"}" style="margin-top:16px">${p.status==="good"?'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>':'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 9v4m0 4h.01M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'}
-        <div><b>${p.status==="good"?"Budget check passed.":"Budget alert."}</b> ${st} <span style="opacity:.8">(Typical ≈ ${fmt(p.t.minHead)}/guest.)</span></div></div>
-    </div></div>
-    <div class="card"><div class="card-pad"><h3>Planning timeline <span class="tag">counts back from event day</span></h3>
-      <div class="tl" style="margin-top:14px">${p.tl.map(x=>`<div class="tl-item ${x.done?"done":""} ${x.now?"now":""}"><div class="tl-when"><span class="d">${fmtDate(x.date)}</span>${x.done?"done":x.now?"next up":"upcoming"}</div><div class="tl-body"><span class="tl-dot"></span><span class="tl-task">${x.task}${x.now?'<span class="badge">next</span>':""}</span></div></div>`).join("")}</div>
-    </div></div>
-    <div class="card"><div class="card-pad"><h3>Venues near ${esc(inp.city)||"you"} <span class="tag">live · Google Places</span></h3>
-      <div id="venues" style="margin-top:14px"></div>
-      <p class="foot-note">Photos &amp; data © Google. “Check availability” shows the venue's hours &amp; contact — public APIs don't expose real-time booking.</p>
-    </div></div>
-    <div class="card"><div class="card-pad"><h3>Vendor shortlist <span class="tag">live · matched to top spend</span></h3>
-      <div id="vendors" style="margin-top:14px"></div>
-    </div></div>`;
-  loadVenues(inp,p); loadVendors(inp,p);
+/* ---------- state ---------- */
+let EVENTS=[
+  {id:"e1",name:"Summer Leadership Summit",type:"conference",guests:120,budget:28500,city:"New York, NY",date:"2027-06-18",notes:"Executive offsite, AV-heavy, plated dinner"},
+  {id:"e2",name:"Autumn Donor Gala",type:"gala",guests:260,budget:140000,city:"Chicago, IL",date:"2027-10-09",notes:"Black-tie, live auction"},
+  {id:"e3",name:"Harborline Product Launch",type:"launch",guests:300,budget:180000,city:"Austin, TX",date:"2027-04-22",notes:"Press event, big AV, demo stations"},
+];
+let current=null;
+let ENT=[
+  {event:"Harborline Summit 2027",tenant:"Harborline Events",guests:640,budget:310000,status:"live",golive:"Live"},
+  {event:"TechNova Dev Conf",tenant:"TechNova Inc.",guests:1200,budget:540000,status:"build",golive:"May 2027"},
+  {event:"Mercy Foundation Gala",tenant:"Mercy Foundation",guests:430,budget:220000,status:"live",golive:"Live"},
+  {event:"Lumen Product Launch",tenant:"Lumen Labs",guests:300,budget:180000,status:"build",golive:"Apr 2027"},
+  {event:"Citywide Leadership Offsite",tenant:"Apex Group",guests:90,budget:64000,status:"plan",golive:"Jun 2027"},
+];
+const MEMBERS=[["Rebecca Guo","Project Manager · rebecca@harborcollective.com","Owner"],["Almaz Sydykov","Engineering","Editor"],["Qirun Zhao","Engineering","Editor"],["Events Coordinator","Operations","Viewer"]];
+
+/* ---------- view router ---------- */
+const VIEWS=["events","create","plan","budget","vendors","workspace"];
+function showView(name){
+  if(["plan","budget","vendors"].includes(name) && !current){ name="events"; }
+  VIEWS.forEach(v=>{const el=$("v-"+v); if(el) el.hidden=(v!==name);});
+  document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("active",a.dataset.view===name));
+  if(name==="events")renderEvents();
+  if(name==="plan")renderPlan();
+  if(name==="budget")renderBudget();
+  if(name==="vendors")renderVendors();
+  if(name==="workspace")renderWorkspace();
+  window.scrollTo(0,0);
+}
+function updateNavScope(){
+  document.querySelectorAll("#nav a[data-scoped]").forEach(a=>a.classList.toggle("dis",!current));
 }
 
-/* ---------- live venues ---------- */
+/* ---------- My events ---------- */
+function renderEvents(){
+  $("eventsGrid").innerHTML=EVENTS.map(ev=>{
+    const p=computePlan(ev),t=TYPES[ev.type]||TYPES.birthday;
+    return `<div class="ev" data-ev="${esc(ev.id)}">
+      <div class="top"><div class="nm">${esc(t.emoji)} ${esc(ev.name)}</div><div class="meta">${esc(longDate(p.event))} · ${esc(ev.city)} · ${ev.guests} guests</div></div>
+      <div class="body">
+        <div class="stat"><div class="k">Budget</div><div class="v tnum">${fmt(ev.budget)}</div></div>
+        <div class="prog"><div class="pl"><span>Plan progress</span><span>${p.pct}%</span></div><div class="bar"><i style="width:${p.pct}%"></i></div></div>
+      </div></div>`;
+  }).join("")||'<div class="note">No events yet — create your first one.</div>';
+}
+
+/* ---------- Event plan ---------- */
+function renderPlan(){
+  const ev=current; if(!ev)return;
+  const p=computePlan(ev),t=TYPES[ev.type];
+  $("v-plan").innerHTML=`
+    <div class="crumb">My events / ${esc(ev.name)}</div>
+    <div class="page-head"><h1>${esc(ev.name)}</h1><span class="pill ${p.status}">${p.label}</span></div>
+    <p class="page-sub">${esc(t.label)} · ${esc(longDate(p.event))} · ${esc(ev.city)} · ${ev.guests} guests</p>
+    <div class="stack">
+      <div class="card"><div class="card-pad">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap">
+          <div><div class="muted" style="font-size:13px">Plan progress</div><div class="prog-big">${p.pct}%</div><div class="muted" style="font-size:13px;margin-top:4px">${p.done} of ${p.total} tasks complete</div></div>
+          <div style="text-align:right"><div class="muted" style="font-size:13px">Days to event</div><div class="prog-big">${Math.max(p.daysTo,0)}</div></div>
+        </div>
+        <div class="bar" style="margin-top:16px"><i style="width:${p.pct}%"></i></div>
+      </div></div>
+      <div class="card"><div class="card-pad">
+        <h3>Upcoming tasks <span class="tag">counts back from event day</span></h3>
+        <div class="tasklist" style="margin-top:10px">
+          ${p.tl.map(x=>`<div class="task ${x.done?"done":""} ${x.now?"now":""}"><span class="dot"></span><div><div class="t">${x.task}${x.now?' <span class="pill warn" style="padding:1px 7px;font-size:10px">NEXT</span>':""}</div><div class="s">${esc(x.sub)}</div></div><div class="when"><b>${fmtDate(x.date)}</b>${x.done?"done":x.now?"up next":"upcoming"}</div></div>`).join("")}
+        </div>
+      </div></div>
+    </div>`;
+}
+
+/* ---------- Budget ---------- */
+function renderBudget(){
+  const ev=current; if(!ev)return;
+  const p=computePlan(ev);
+  const st={good:"The budget comfortably covers this event.",warn:"Workable, but little room for upgrades or surprises.",crit:"Below the typical spend for this event — expect to cut scope or raise budget."}[p.status];
+  $("v-budget").innerHTML=`
+    <div class="crumb">My events / ${esc(ev.name)}</div>
+    <div class="page-head"><h1>Every expense in view</h1></div>
+    <p class="page-sub">${esc(ev.name)} · budget allocated by category.</p>
+    <div class="stack">
+      <div class="tiles">
+        <div class="tile"><div class="k">Total budget</div><div class="v tnum">${fmt(ev.budget)}</div></div>
+        <div class="tile"><div class="k">Per guest</div><div class="v tnum">${fmt(p.perHead)}</div></div>
+        <div class="tile"><div class="k">Categories</div><div class="v tnum">${p.segs.length}</div></div>
+        <div class="tile"><div class="k">Status</div><div class="v" style="font-size:18px;margin-top:8px"><span class="pill ${p.status}">${p.label}</span></div></div>
+      </div>
+      <div class="card"><div class="card-pad">
+        <h3>Budget allocation <span class="tag">${fmt(ev.budget)} total</span></h3>
+        <div class="budget-row" style="margin-top:16px">
+          <div class="donut" style="background:${conic(p.segs)}"><div class="lbl"><div class="t">per guest</div><div class="n tnum">${fmt(p.perHead)}</div></div></div>
+          <table class="exp"><thead><tr><th>Category</th><th class="amt">Allocated</th><th class="pc">%</th></tr></thead><tbody>
+            ${p.segs.map(s=>`<tr><td><span class="sw" style="background:${s.color}"></span>${esc(s.nm)}</td><td class="amt tnum">${fmt(s.amount)}</td><td class="pc">${Math.round(s.pct*100)}%</td></tr>`).join("")}
+          </tbody></table>
+        </div>
+        <div class="alert ${p.status==="good"?"good":"warn"}">${p.status==="good"?'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>':'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 9v4m0 4h.01M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'}<div><b>${p.status==="good"?"Budget check passed.":"Budget alert."}</b> ${st} <span style="opacity:.8">(Typical ≈ ${fmt(p.t.minHead)}/guest.)</span></div></div>
+      </div></div>
+    </div>`;
+}
+
+/* ---------- Vendors (live) ---------- */
+function renderVendors(){
+  const ev=current; if(!ev)return;
+  $("v-vendors").innerHTML=`
+    <div class="crumb">My events / ${esc(ev.name)}</div>
+    <div class="page-head"><h1>Find the right fit</h1></div>
+    <p class="page-sub">Real venues &amp; vendors near ${esc(ev.city)}, matched to this event. Live from Google Places.</p>
+    <div class="stack">
+      <div class="card"><div class="card-pad"><h3>Venues <span class="tag">live · with photos</span></h3><div id="venues" style="margin-top:14px"></div>
+        <p class="foot-note">Photos &amp; data © Google. “Check availability” shows the venue's hours &amp; contact — public APIs don't expose real-time booking.</p></div></div>
+      <div class="card"><div class="card-pad"><h3>Vendor shortlist <span class="tag">matched to top spend</span></h3><div id="vendors" style="margin-top:14px"></div></div></div>
+    </div>`;
+  loadVenues(ev); loadVendors(ev);
+}
 function venueCard(v){
   const rating=v.rating?`<span class="rate">★ ${v.rating}</span> <span class="meta">(${v.userRatings||0})</span>`:"";
   const price=v.priceLevel?` · ${"$".repeat(v.priceLevel)}`:"";
   const open=v.openNow===true?'<span class="open y">Open now</span>':v.openNow===false?'<span class="open n">Closed now</span>':"";
   const img=v.photoName?`<img src="/api/photo?ref=${encodeURIComponent(v.photoName)}&w=560" alt="${esc(v.name)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"><div class="noimg" style="display:none">No photo</div>`:'<div class="noimg">No photo</div>';
-  return `<div class="venue" data-id="${esc(v.id)}">
-    <div class="ph">${img}</div>
-    <div class="b">
-      <div class="nm">${esc(v.name)}</div>
-      <div class="meta">${rating}${price}</div>
-      <div class="meta">${esc(v.address||"")}</div>
-      <div>${open}</div>
-      <div class="acts"><a class="btn-sm" href="${esc(v.mapsUrl)}" target="_blank" rel="noopener">Map ↗</a><button class="btn-sm go" data-avail="${esc(v.id)}">Check availability</button></div>
-      <div class="avail" data-availbox="${esc(v.id)}" hidden></div>
-    </div></div>`;
+  return `<div class="venue"><div class="ph">${img}</div><div class="b"><div class="nm">${esc(v.name)}</div><div class="meta">${rating}${price}</div><div class="meta">${esc(v.address||"")}</div><div>${open}</div>
+    <div class="acts"><a class="btn-sm" href="${esc(v.mapsUrl)}" target="_blank" rel="noopener">Map ↗</a><button class="btn-sm go" data-avail="${esc(v.id)}">Check availability</button></div>
+    <div class="avail" data-availbox="${esc(v.id)}" hidden></div></div></div>`;
 }
-async function loadVenues(inp,p){
-  const host=$("venues"); if(!host) return;
-  if(!inp.city){host.innerHTML='<div class="note">Add a city above to pull live venues.</div>';return;}
-  host.innerHTML='<div class="note"><span class="spin"></span> Finding real venues in '+esc(inp.city)+'…</div>';
+async function loadVenues(ev){
+  const host=$("venues"); if(!host)return;
+  if(!ev.city){host.innerHTML='<div class="note">Add a city to pull live venues.</div>';return;}
+  host.innerHTML='<div class="note"><span class="spin"></span> Finding real venues in '+esc(ev.city)+'…</div>';
   try{
-    const q=`${p.t.label} venue in ${inp.city}`;
-    const {results}=await api("/api/places",{query:q,limit:6});
+    const {results}=await api("/api/places",{query:`${(TYPES[ev.type]||TYPES.birthday).label} venue in ${ev.city}`,limit:6});
     host.innerHTML=results.length?`<div class="vgrid">${results.map(venueCard).join("")}</div>`:'<div class="note">No venues found — try a larger city name.</div>';
   }catch(e){host.innerHTML=`<div class="note err">${apiErr(e,"venues")}</div>`;}
 }
-document.addEventListener("click",async e=>{
-  const btn=e.target.closest("[data-avail]"); if(!btn) return;
-  const id=btn.getAttribute("data-avail");
-  const box=document.querySelector(`[data-availbox="${CSS.escape(id)}"]`); if(!box) return;
-  const when=CURRENT&&CURRENT.date?new Date(CURRENT.date+"T00:00:00").toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"}):"your date";
-  box.hidden=false; box.innerHTML='<span class="spin"></span> Checking…'; btn.disabled=true;
-  try{
-    const d=await api("/api/place-details",{placeId:id});
-    const hours=(d.hours&&d.hours.length)?`<div style="margin-top:4px">${d.hours.map(h=>esc(h)).join("<br>")}</div>`:"";
-    const status=d.businessStatus&&d.businessStatus!=="OPERATIONAL"?` <b>(${esc(d.businessStatus)})</b>`:"";
-    const links=[d.phone?`<a href="tel:${esc(d.phone)}">${esc(d.phone)}</a>`:"",d.website?`<a href="${esc(d.website)}" target="_blank" rel="noopener">Website ↗</a>`:""].filter(Boolean).join(" · ");
-    box.innerHTML=`<b>To confirm ${esc(when)}:</b>${status} contact the venue directly${links?` — ${links}`:"."}${hours}
-      <div style="margin-top:6px;color:var(--faint)">Public APIs don't expose live booking slots, so EventFlow surfaces hours + contact to lock your date.</div>`;
-  }catch(err){box.innerHTML=`<span style="color:var(--warn)">${apiErr(err,"availability")}</span>`;}
-  finally{btn.disabled=false;}
-});
-
-/* ---------- live vendors ---------- */
-async function loadVendors(inp,p){
-  const host=$("vendors"); if(!host) return;
-  if(!inp.city){host.innerHTML='<div class="note">Add a city above to pull live vendors.</div>';return;}
-  host.innerHTML='<div class="note"><span class="spin"></span> Matching real vendors in '+esc(inp.city)+'…</div>';
-  const queries=p.topCats.map(c=>`${CAT_KW[c]||c} in ${inp.city}`);
+async function loadVendors(ev){
+  const host=$("vendors"); if(!host)return;
+  const p=computePlan(ev);
+  if(!ev.city){host.innerHTML='<div class="note">Add a city to pull live vendors.</div>';return;}
+  host.innerHTML='<div class="note"><span class="spin"></span> Matching real vendors in '+esc(ev.city)+'…</div>';
+  const queries=p.topCats.map(c=>`${CAT_KW[c]||c} in ${ev.city}`);
   try{
     const {results}=await api("/api/places",{queries,limit:3});
-    const blocks=p.topCats.map((c,i)=>{
-      const q=queries[i], r=results[q];
-      if(!r||r.error) return `<div class="vcat"><div class="ct">${esc(c)}</div><div class="meta">${r&&r.message?esc(r.message):"No matches"}</div></div>`;
+    const blocks=p.topCats.map((c,i)=>{const q=queries[i],r=results[q];
+      if(!r||r.error)return `<div class="vcat"><div class="ct">${esc(c)}</div><div class="meta">${r&&r.message?esc(r.message):"No matches"}</div></div>`;
       return `<div class="vcat"><div class="ct">${esc(c)}</div>${r.map(v=>`<div class="vopt"><a href="${esc(v.mapsUrl)}" target="_blank" rel="noopener">${esc(v.name)}</a><span class="r">${v.rating?"★ "+v.rating:""}</span></div>`).join("")}</div>`;
     });
     host.innerHTML=`<div class="vend">${blocks.join("")}</div><p class="foot-note">Real businesses from Google Places, matched to your three biggest budget categories.</p>`;
   }catch(e){host.innerHTML=`<div class="note err">${apiErr(e,"vendors")}</div>`;}
 }
+document.addEventListener("click",async e=>{
+  const btn=e.target.closest("[data-avail]"); if(!btn)return;
+  const id=btn.getAttribute("data-avail");
+  const box=document.querySelector(`[data-availbox="${CSS.escape(id)}"]`); if(!box)return;
+  const when=current&&current.date?new Date(current.date+"T00:00:00").toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"}):"your date";
+  box.hidden=false; box.innerHTML='<span class="spin"></span> Checking…'; btn.disabled=true;
+  try{
+    const d=await api("/api/place-details",{placeId:id});
+    const hours=(d.hours&&d.hours.length)?`<div style="margin-top:4px">${d.hours.map(h=>esc(h)).join("<br>")}</div>`:"";
+    const links=[d.phone?`<a href="tel:${esc(d.phone)}">${esc(d.phone)}</a>`:"",d.website?`<a href="${esc(d.website)}" target="_blank" rel="noopener">Website ↗</a>`:""].filter(Boolean).join(" · ");
+    box.innerHTML=`<b>To confirm ${esc(when)}:</b> contact the venue directly${links?` — ${links}`:"."}${hours}<div style="margin-top:6px;color:var(--faint)">Public APIs don't expose live booking slots, so EventFlow surfaces hours + contact to lock your date.</div>`;
+  }catch(err){box.innerHTML=`<span style="color:var(--warn)">${apiErr(err,"availability")}</span>`;}
+  finally{btn.disabled=false;}
+});
 
-/* ---------- form + AI intake ---------- */
-function readForm(){return{type:$("fType").value,guests:Math.max(parseInt($("fGuests").value)||2,2),budget:Math.max(parseFloat($("fBudget").value)||0,0),date:$("fDate").value,city:$("fCity").value.trim(),notes:$("fNotes").value.trim()};}
-$("briefForm").addEventListener("submit",e=>{e.preventDefault();$("genBtn").disabled=true;$("genTxt").innerHTML='<span class="spin"></span>';setTimeout(()=>{renderPlan(readForm());$("genBtn").disabled=false;$("genTxt").textContent="Regenerate plan";},200);});
+/* ---------- Workspace ---------- */
+const stLabel=s=>s==="live"?"Live":s==="build"?"In build":"Planning";
+function renderWorkspace(){
+  $("entRows").innerHTML=ENT.map(r=>`<tr><td class="tenant">${esc(r.event)}</td><td>${esc(r.tenant)}<div class="mini">isolated workspace</div></td><td class="tnum">${Number(r.guests||0).toLocaleString("en-US")}</td><td class="tnum">${fmt(r.budget||0)}</td><td><span class="st ${r.status}">${stLabel(r.status)}</span></td><td>${esc(r.golive||"")}</td></tr>`).join("");
+  const sum=ENT.reduce((a,r)=>a+(Number(r.budget)||0),0);
+  $("tTenants").textContent=new Set(ENT.map(r=>r.tenant)).size;$("tEvents").textContent=ENT.length;
+  $("tBudget").textContent=sum>=1e6?("$"+(sum/1e6).toFixed(1)+"M"):fmt(sum);$("tLive").textContent=ENT.filter(r=>r.status==="live").length;
+  $("members").innerHTML=MEMBERS.map(m=>`<tr><td class="tenant">${esc(m[0])}<div class="mini">${esc(m[1])}</div></td><td style="text-align:right"><span class="role">${esc(m[2])}</span></td></tr>`).join("");
+}
+function entNote(m,err){const e=$("entMsg");e.hidden=false;e.classList.toggle("err",!!err);e.innerHTML=m;}
+$("entBtn").addEventListener("click",async()=>{
+  const cmd=$("entCmd").value.trim(); if(!cmd){entNote("Type an instruction. · 输入一条指令。",true);return;}
+  $("entBtn").disabled=true;$("entBtnTxt").innerHTML='<span class="spin"></span>';$("entMsg").hidden=true;
+  try{
+    const d=await api("/api/portfolio",{portfolio:ENT,instruction:cmd});
+    if(Array.isArray(d.portfolio)&&d.portfolio.length){ENT=d.portfolio;renderWorkspace();entNote(`<b>Updated · 已更新:</b> ${esc(cmd)}`);$("entCmd").value="";}
+    else entNote("Couldn't apply that — try rephrasing. · 没能执行,换个说法。",true);
+  }catch(e){entNote(apiErr(e,"update"),true);}
+  finally{$("entBtn").disabled=false;$("entBtnTxt").textContent="✦ Update";}
+});
 
+/* ---------- Create + AI intake ---------- */
 const TYPESET=Object.keys(TYPES);
 function aiNote(m,err){const r=$("aiResult");r.hidden=false;r.classList.toggle("err",!!err);r.innerHTML=m;}
 function fillFields(f){
@@ -199,74 +278,60 @@ function fillFields(f){
   if(f.date&&/^\d{4}-\d{2}-\d{2}$/.test(f.date))$("fDate").value=f.date;
   const extra=[f.style&&`style: ${f.style}`,f.religion&&`religion: ${f.religion}`,f.officiant&&`officiant: ${f.officiant}`,f.cuisine&&`cuisine: ${f.cuisine}`,f.notes].filter(Boolean).join(" · ");
   if(extra)$("fNotes").value=extra;
+  if(!$("fName").value.trim())$("fName").value=`${TYPES[type].label} · ${($("fCity").value||"").split(",")[0]||""}`.trim();
 }
 function showFollowups(list){
   const box=$("followups");
   if(!list||!list.length){box.hidden=true;box.innerHTML="";return;}
   box.hidden=false;
-  box.innerHTML=`<h4>A few details to confirm · 还想确认几点</h4>${list.slice(0,3).map((f,i)=>`<div class="fu"><div class="q">${esc(f.question||f.field)}</div><input data-fu="${esc(f.field||("q"+i))}" placeholder="…"></div>`).join("")}<button class="btn-sm go" id="fuApply" type="button">Apply answers · 补充并刷新</button>`;
+  box.innerHTML=`<h4>A few details to confirm · 还想确认几点</h4>${list.slice(0,3).map((f,i)=>`<div class="fu"><div class="q">${esc(f.question||f.field)}</div><input data-fu="${esc(f.field||("q"+i))}" placeholder="…"></div>`).join("")}<button class="btn-sm go" id="fuApply" type="button">Apply answers · 补充</button>`;
   $("fuApply").addEventListener("click",()=>{
     const ans=[...box.querySelectorAll("[data-fu]")].map(inp=>inp.value.trim()&&`${inp.getAttribute("data-fu")}: ${inp.value.trim()}`).filter(Boolean).join(" · ");
     if(ans)$("fNotes").value=($("fNotes").value?$("fNotes").value+" · ":"")+ans;
-    box.hidden=true;renderPlan(readForm());
+    box.hidden=true;
   });
 }
 $("aiBtn").addEventListener("click",async()=>{
-  const text=$("aiText").value.trim(); if(!text){aiNote("Type a short description first. / 先写一句描述。",true);return;}
+  const text=$("aiText").value.trim(); if(!text){aiNote("Type a short description first. · 先写一句描述。",true);return;}
   $("aiBtn").disabled=true;$("aiTxt").innerHTML='<span class="spin"></span> Reading…';$("aiResult").hidden=true;$("followups").hidden=true;
   try{
     const d=await api("/api/intake",{text,types:TYPESET});
     const f=d.fields||{}; fillFields(f);
-    const type=TYPES[$("fType").value];
-    aiNote(`<b>AI understood · 已识别:</b> ${esc(type.label)} · ${$("fGuests").value} guests · ${fmt($("fBudget").value)}`+( $("fCity").value?` · ${esc($("fCity").value)}`:""));
-    renderPlan(readForm());
+    aiNote(`<b>AI understood · 已识别:</b> ${esc(TYPES[$("fType").value].label)} · ${$("fGuests").value} guests · ${fmt($("fBudget").value)}`+( $("fCity").value?` · ${esc($("fCity").value)}`:""));
     showFollowups(d.followups);
   }catch(e){aiNote(apiErr(e,"intake"),true);}
   finally{$("aiBtn").disabled=false;$("aiTxt").textContent="✦ Plan it with AI";}
 });
 const EXAMPLES=["给 120 人办一场天主教婚礼,预算五万,在芝加哥,要教堂和乐队","80-person birthday in LA, $15k, DJ and a taco bar","公司产品发布会 250 人,预算 20 万,Austin,需要舞台和餐饮","A 300-guest Hindu wedding in Jersey City, ~$90k","一场 40 人的求婚惊喜,预算 8000,很多鲜花和摄影"];
-EXAMPLES.forEach(x=>{const b=document.createElement("button");b.type="button";b.className="chip";b.textContent=x;b.onclick=()=>{$("aiText").value=x;$("aiText").focus();};$("exChips").appendChild(b);});
 
-/* ---------- mode + theme ---------- */
-function setMode(m){const e=m==="enterprise";$("planner").hidden=e;$("enterprise").hidden=!e;$("globalNote").hidden=e;$("mPlan").setAttribute("aria-pressed",String(!e));$("mEnt").setAttribute("aria-pressed",String(e));try{location.hash=e?"enterprise":"planner";}catch(x){}}
-$("mPlan").onclick=()=>setMode("planner");$("mEnt").onclick=()=>setMode("enterprise");
-$("theme").onclick=()=>{const r=document.documentElement;const dark=r.getAttribute("data-theme")==="dark"||(!r.getAttribute("data-theme")&&matchMedia("(prefers-color-scheme:dark)").matches);r.setAttribute("data-theme",dark?"light":"dark");};
-
-/* ---------- enterprise ---------- */
-let ENT=[
-  {event:"Harborline Summit 2027",tenant:"Harborline Events",guests:640,budget:310000,status:"live",golive:"Live"},
-  {event:"TechNova Dev Conf",tenant:"TechNova Inc.",guests:1200,budget:540000,status:"build",golive:"May 2027"},
-  {event:"Mercy Foundation Gala",tenant:"Mercy Foundation",guests:430,budget:220000,status:"live",golive:"Live"},
-  {event:"Lumen Product Launch",tenant:"Lumen Labs",guests:300,budget:180000,status:"build",golive:"Apr 2027"},
-  {event:"Citywide Leadership Offsite",tenant:"Apex Group",guests:90,budget:64000,status:"plan",golive:"Jun 2027"},
-  {event:"Autumn Donor Dinner",tenant:"Mercy Foundation",guests:260,budget:140000,status:"plan",golive:"Oct 2027"},
-];
-const stLabel=s=>s==="live"?"Live":s==="build"?"In build":"Planning";
-function renderEnt(){
-  $("entRows").innerHTML=ENT.map(r=>`<tr><td class="tenant">${esc(r.event)}</td><td>${esc(r.tenant)}<div class="mini">tenant · isolated workspace</div></td><td class="tnum">${Number(r.guests||0).toLocaleString("en-US")}</td><td class="tnum">${fmt(r.budget||0)}</td><td><span class="st ${r.status}">${stLabel(r.status)}</span></td><td>${esc(r.golive||"")}</td></tr>`).join("");
-  const sum=ENT.reduce((a,r)=>a+(Number(r.budget)||0),0);
-  $("tTenants").textContent=new Set(ENT.map(r=>r.tenant)).size;$("tEvents").textContent=ENT.length;
-  $("tBudget").textContent=sum>=1e6?("$"+(sum/1e6).toFixed(1)+"M"):fmt(sum);$("tLive").textContent=ENT.filter(r=>r.status==="live").length;
+function readCreate(){
+  const type=$("fType").value;
+  const name=$("fName").value.trim()||`${TYPES[type].label} · ${($("fCity").value||"").split(",")[0]||"Event"}`;
+  return {id:"e"+Date.now(),name,type,guests:Math.max(parseInt($("fGuests").value)||2,2),budget:Math.max(parseFloat($("fBudget").value)||0,0),date:$("fDate").value,city:$("fCity").value.trim(),notes:$("fNotes").value.trim()};
 }
-function entNote(m,err){const e=$("entMsg");e.hidden=false;e.classList.toggle("err",!!err);e.innerHTML=m;}
-$("entBtn").addEventListener("click",async()=>{
-  const cmd=$("entCmd").value.trim(); if(!cmd){entNote("Type an instruction. / 输入一条指令。",true);return;}
-  $("entBtn").disabled=true;$("entBtnTxt").innerHTML='<span class="spin"></span>';$("entMsg").hidden=true;
-  try{
-    const d=await api("/api/portfolio",{portfolio:ENT,instruction:cmd});
-    if(Array.isArray(d.portfolio)&&d.portfolio.length){ENT=d.portfolio;renderEnt();entNote(`<b>Updated · 已更新:</b> ${esc(cmd)}`);$("entCmd").value="";}
-    else entNote("Couldn't apply that — try rephrasing. / 没能执行,换个说法。",true);
-  }catch(e){entNote(apiErr(e,"update"),true);}
-  finally{$("entBtn").disabled=false;$("entBtnTxt").textContent="✦ Update";}
+$("createBtn").addEventListener("click",()=>{
+  const ev=readCreate(); EVENTS.unshift(ev); current=ev; updateNavScope(); showView("plan");
 });
+
+/* ---------- events / nav / auth ---------- */
+document.addEventListener("click",e=>{
+  const card=e.target.closest(".ev[data-ev]");
+  if(card){current=EVENTS.find(x=>x.id===card.dataset.ev)||null;updateNavScope();showView("plan");return;}
+  const nav=e.target.closest("#nav a[data-view]");
+  if(nav){if(nav.classList.contains("dis"))return;showView(nav.dataset.view);return;}
+});
+$("newEventBtn").addEventListener("click",()=>showView("create"));
+$("signout").addEventListener("click",()=>{$("app").hidden=true;$("v-signin").hidden=false;current=null;});
+$("theme").addEventListener("click",()=>{const r=document.documentElement;const dark=r.getAttribute("data-theme")==="dark"||(!r.getAttribute("data-theme")&&matchMedia("(prefers-color-scheme:dark)").matches);r.setAttribute("data-theme",dark?"light":"dark");});
+$("signinForm").addEventListener("submit",e=>{e.preventDefault();$("v-signin").hidden=true;$("app").hidden=false;updateNavScope();showView("events");});
 
 /* ---------- init ---------- */
 (function init(){
   const sel=$("fType"),groups={personal:"Personal & social · 个人/社交",business:"Business · 商务"};let html="";
   for(const g of ["personal","business"]){html+=`<optgroup label="${groups[g]}">`;for(const k in TYPES)if(TYPES[k].g===g)html+=`<option value="${k}">${TYPES[k].emoji} ${TYPES[k].label}</option>`;html+="</optgroup>";}
   sel.innerHTML=html;sel.value="wedding";
-  const setLead=()=>{$("fDate").value=addDays(new Date(),TYPES[sel.value].lead).toISOString().slice(0,10);};
-  setLead();sel.addEventListener("change",setLead);
-  renderPlan(readForm());renderEnt();
-  if((location.hash||"").replace("#","")==="enterprise")setMode("enterprise");
+  $("fDate").value=addDays(new Date(),TYPES[sel.value].lead).toISOString().slice(0,10);
+  sel.addEventListener("change",()=>{$("fDate").value=addDays(new Date(),TYPES[sel.value].lead).toISOString().slice(0,10);});
+  const cw=$("exChips"); EXAMPLES.forEach(x=>{const b=document.createElement("button");b.type="button";b.className="chip";b.textContent=x;b.onclick=()=>{$("aiText").value=x;$("aiText").focus();};cw.appendChild(b);});
+  updateNavScope();
 })();
