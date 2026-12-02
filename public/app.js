@@ -54,6 +54,14 @@ const PHASES=[
   ["Logistics & headcount",0.66,0.90,"Final headcount locked"],
   ["Final prep & rehearsal",0.86,1.0,"Walkthrough & run‑of‑show"],
 ];
+const SOFTWARE_PHASES=[
+  ["Discovery & planning",0,0.14,"Scope & backlog ready"],
+  ["Design & architecture",0.10,0.32,"Designs approved"],
+  ["Core build",0.28,0.62,"Core features done"],
+  ["Secondary build & integration",0.55,0.80,"Feature‑complete"],
+  ["QA & hardening",0.74,0.92,"Release candidate"],
+  ["Launch prep & release",0.88,1.0,"Production launch"],
+];
 
 const $=id=>document.getElementById(id);
 const fmt=n=>"$"+Math.round(n).toLocaleString("en-US");
@@ -96,7 +104,7 @@ function computePlan(ev){
   const start=addDays(event,-t.lead);
   const span=Math.max(daysBetween(start,event),1);
   const atFrac=f=>addDays(start,Math.round(f*span));
-  const phases=PHASES.map(([name,a,b,ms])=>{
+  const phases=(soft?SOFTWARE_PHASES:PHASES).map(([name,a,b,ms])=>{
     const sd=atFrac(a),ed=atFrac(b);
     const status=ed<today?"done":(sd<=today?"now":"up");
     return {name,ms,a,b,start:sd,end:ed,msDate:ed,status};
@@ -158,11 +166,15 @@ function updateNavScope(){
 function renderEvents(){
   $("eventsGrid").innerHTML=EVENTS.map(ev=>{
     const p=computePlan(ev),t=TYPES[ev.type]||TYPES.birthday;
+    const boardish=ev.methodology==="scrum"||ev.methodology==="agile";
+    let pct=p.pct;
+    if(boardish){const sd=scrumData(ev);pct=sd.totalPoints?Math.round(sd.donePoints/sd.totalPoints*100):0;}
+    const meta=p.soft?`${esc(longDate(p.event))}${ev.city?` · ${esc(ev.city)}`:""} · team of ${ev.guests}`:`${esc(longDate(p.event))} · ${esc(ev.city)} · ${ev.guests} guests`;
     return `<div class="ev" data-ev="${esc(ev.id)}">
-      <div class="top"><button class="ev-del" data-del="${esc(ev.id)}" title="Delete event" aria-label="Delete">×</button><div class="nm">${esc(t.emoji)} ${esc(ev.name)}</div><div class="meta">${esc(longDate(p.event))} · ${esc(ev.city)} · ${ev.guests} guests · ${esc(METHODS[ev.methodology]||"Waterfall")}</div></div>
+      <div class="top"><button class="ev-del" data-del="${esc(ev.id)}" title="Delete" aria-label="Delete">×</button><div class="nm">${esc(t.emoji)} ${esc(ev.name)}</div><div class="meta">${meta} · ${esc(METHODS[ev.methodology]||"Waterfall")}</div></div>
       <div class="body">
         <div class="stat"><div class="k">Budget</div><div class="v tnum">${fmt(ev.budget)}</div></div>
-        <div class="prog"><div class="pl"><span>Plan progress</span><span>${p.pct}%</span></div><div class="bar"><i style="width:${p.pct}%"></i></div></div>
+        <div class="prog"><div class="pl"><span>${boardish?"Sprint progress":"Plan progress"}</span><span>${pct}%</span></div><div class="bar"><i style="width:${pct}%"></i></div></div>
       </div></div>`;
   }).join("")||'<div class="note">No events yet — create your first one.</div>';
 }
@@ -604,7 +616,7 @@ $("signinForm").addEventListener("submit",e=>{e.preventDefault();$("v-signin").h
   const sel=$("fType"),groups={personal:"Personal & social · 个人/社交",business:"Business events · 商务活动",software:"Software / product · 软件产品"};let html="";
   for(const g of ["personal","business","software"]){html+=`<optgroup label="${groups[g]}">`;for(const k in TYPES)if(TYPES[k].g===g)html+=`<option value="${k}">${TYPES[k].emoji} ${TYPES[k].label}</option>`;html+="</optgroup>";}
   sel.innerHTML=html;sel.value="wedding";
-  const syncType=()=>{$("fDate").value=addDays(new Date(),TYPES[sel.value].lead).toISOString().slice(0,10);if(TYPES[sel.value].g==="software"&&$("fMethod"))$("fMethod").value="scrum";};
+  const syncType=()=>{const soft=TYPES[sel.value].g==="software";$("fDate").value=addDays(new Date(),TYPES[sel.value].lead).toISOString().slice(0,10);if(soft&&$("fMethod"))$("fMethod").value="scrum";if($("guestsLab"))$("guestsLab").textContent=soft?"Team size · 团队规模":"Guests · 人数";if($("cityLab"))$("cityLab").textContent=soft?"Location (optional) · 地点":"City · 城市";};
   syncType();
   sel.addEventListener("change",syncType);
   const cw=$("exChips"); EXAMPLES.forEach(x=>{const b=document.createElement("button");b.type="button";b.className="chip";b.textContent=x;b.onclick=()=>{$("aiText").value=x;$("aiText").focus();};cw.appendChild(b);});
