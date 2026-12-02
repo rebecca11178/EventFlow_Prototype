@@ -80,7 +80,8 @@ function computePlan(ev){
   if(perHead<t.minHead*.75){status="crit";label="Under‑funded";}
   else if(perHead<t.minHead){status="warn";label="Tight budget";}
   const totW=t.cats.reduce((a,[,w])=>a+w,0);
-  const segs=t.cats.map(([nm,w],i)=>({nm,pct:w/totW,amount:ev.budget*w/totW,color:css(PAL[i%PAL.length])}));
+  const segs=t.cats.map(([nm,w],i)=>({nm,amount:(ev.alloc&&typeof ev.alloc[nm]==="number")?ev.alloc[nm]:ev.budget*w/totW,color:css(PAL[i%PAL.length])}));
+  const allocated=segs.reduce((a,s)=>a+s.amount,0);
   const today=new Date();today.setHours(0,0,0,0);
   const event=ev.date?new Date(ev.date+"T00:00:00"):addDays(today,t.lead);
   const start=addDays(event,-t.lead);
@@ -96,7 +97,7 @@ function computePlan(ev){
   const reached=phases.filter(p=>p.msDate<today).length+(event<today?1:0);
   const nextPhase=phases.find(p=>p.status!=="done");
   const topCats=segs.filter(s=>s.nm!=="Contingency").slice().sort((a,b)=>b.amount-a.amount).slice(0,3).map(s=>s.nm);
-  return{t,perHead,status,label,segs,event,start,span,phases,todayFrac,reached,total,nextPhase,topCats,daysTo:daysBetween(today,event),pct:Math.round(todayFrac*100)};
+  return{t,perHead,status,label,segs,allocated,event,start,span,phases,todayFrac,reached,total,nextPhase,topCats,daysTo:daysBetween(today,event),pct:Math.round(todayFrac*100)};
 }
 const conic=segs=>{let a=0,p=[];segs.forEach(s=>{const b=a+s.pct*360;p.push(`${s.color} ${a.toFixed(2)}deg ${b.toFixed(2)}deg`);a=b;});return`conic-gradient(${p.join(",")})`;};
 
@@ -162,7 +163,7 @@ const TASKS=[
   ["Final walkthrough & rehearsal",0.96,"Prep"],["Event day execution",1.0,"Event"],
 ];
 const SPRINT_DAYS=14;
-let planMode="timeline", selSprint=null, renaming=false, deleting=false;
+let planMode="timeline", selSprint=null, renaming=false, deleting=false, budgetEditing=false;
 
 function ganttHTML(p,weeks){
   const rows=p.phases.map(ph=>{
@@ -228,7 +229,13 @@ function boardHTML(ev){
 function renderPlan(){
   const ev=current; if(!ev)return;
   const p=computePlan(ev),t=TYPES[ev.type],weeks=Math.round(t.lead/7);
-  const toggle=`<div class="vtoggle"><button class="${planMode==="timeline"?"on":""}" data-pmode="timeline">Timeline</button><button class="${planMode==="board"?"on":""}" data-pmode="board">Board (Agile)</button></div>`;
+  const m=ev.methodology||"waterfall";
+  const allowTimeline=(m==="waterfall"||m==="hybrid"), allowBoard=(m==="agile"||m==="scrum"||m==="hybrid");
+  if(planMode==="board"&&!allowBoard)planMode="timeline";
+  if(planMode==="timeline"&&!allowTimeline)planMode="board";
+  const toggle = m==="hybrid"
+    ? `<div class="vtoggle"><button class="${planMode==="timeline"?"on":""}" data-pmode="timeline">Timeline</button><button class="${planMode==="board"?"on":""}" data-pmode="board">Board</button></div>`
+    : `<span class="pill" style="background:var(--surface-2);color:var(--muted)">${planMode==="timeline"?"Gantt timeline":"Scrum board"}</span>`;
   const body=planMode==="timeline"?ganttHTML(p,weeks):boardHTML(ev);
   const subtitle=planMode==="timeline"?`Gantt · ${weeks} weeks to the event`:"Scrum — iterations, each with its own board & burndown";
   const head=renaming
@@ -260,27 +267,51 @@ function renderPlan(){
 function renderBudget(){
   const ev=current; if(!ev)return;
   const p=computePlan(ev);
-  const st={good:"The budget comfortably covers this event.",warn:"Workable, but little room for upgrades or surprises.",crit:"Below the typical spend for this event — expect to cut scope or raise budget."}[p.status];
-  $("v-budget").innerHTML=`
-    <div class="crumb">My events / ${esc(ev.name)}</div>
-    <div class="page-head"><h1>Every expense in view</h1></div>
+  const crumb=`<div class="crumb"><span data-act="back" style="cursor:pointer;text-decoration:underline">My events</span> / ${esc(ev.name)}</div>`;
+  if(budgetEditing){
+    const rows=p.segs.map(s=>`<div class="erow"><span><span class="sw" style="background:${s.color}"></span>${esc(s.nm)}</span><input type="number" min="0" step="100" data-cat="${esc(s.nm)}" value="${Math.round(s.amount)}"></div>`).join("");
+    $("v-budget").innerHTML=`${crumb}
+      <div class="page-head"><h1>Edit budget</h1></div>
+      <p class="page-sub">${esc(ev.name)} · set the total and adjust each category.</p>
+      <div class="card" style="max-width:580px"><div class="card-pad">
+        <div class="fld"><span class="lab">Total budget (USD)</span><input id="bTotal" type="number" min="0" step="500" value="${Math.round(ev.budget)}"></div>
+        <div class="lab" style="margin-top:6px">Category allocation</div>
+        <div class="erows">${rows}</div>
+        <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap">
+          <button class="gen" data-act="budget-save">Save</button>
+          <button class="ghost" data-act="budget-cancel">Cancel</button>
+          <button class="ghost" data-act="budget-reset">Reset to AI split</button>
+        </div>
+      </div></div>`;
+    return;
+  }
+  const denom=Math.max(p.allocated,ev.budget)||1;
+  const dseg=p.segs.map(s=>({...s,pct:s.amount/denom}));
+  if(p.allocated<ev.budget) dseg.push({nm:"Unallocated",amount:ev.budget-p.allocated,color:css("--faint"),pct:(ev.budget-p.allocated)/denom});
+  const over=p.allocated>ev.budget;
+  const allocLine = p.allocated===ev.budget ? "" :
+    `<div class="muted" style="font-size:12.5px;margin-top:12px">Allocated <b style="color:var(--fg)">${fmt(p.allocated)}</b> of ${fmt(ev.budget)} · ${over?`<span style="color:var(--crit)">over by ${fmt(p.allocated-ev.budget)}</span>`:`${fmt(ev.budget-p.allocated)} unallocated`}</div>`;
+  const st={good:"The budget comfortably covers this event.",warn:"Workable, but little room for upgrades or surprises.",crit:"Below the benchmark for this event — expect to cut scope or raise budget."}[p.status];
+  $("v-budget").innerHTML=`${crumb}
+    <div class="page-head"><h1>Every expense in view</h1><div class="row-actions"><button class="ghost" data-act="budget-edit">Edit budget</button></div></div>
     <p class="page-sub">${esc(ev.name)} · budget allocated by category.</p>
     <div class="stack">
       <div class="tiles">
         <div class="tile"><div class="k">Total budget</div><div class="v tnum">${fmt(ev.budget)}</div></div>
-        <div class="tile"><div class="k">Per guest</div><div class="v tnum">${fmt(p.perHead)}</div></div>
+        <div class="tile"><div class="k">Allocated</div><div class="v tnum">${fmt(p.allocated)}</div></div>
         <div class="tile"><div class="k">Categories</div><div class="v tnum">${p.segs.length}</div></div>
         <div class="tile"><div class="k">Status</div><div class="v" style="font-size:18px;margin-top:8px"><span class="pill ${p.status}">${p.label}</span></div></div>
       </div>
       <div class="card"><div class="card-pad">
         <h3>Budget allocation <span class="tag">${fmt(ev.budget)} total</span></h3>
         <div class="budget-row" style="margin-top:16px">
-          <div class="donut" style="background:${conic(p.segs)}"><div class="lbl"><div class="t">total</div><div class="n tnum">${fmt(ev.budget)}</div></div></div>
+          <div class="donut" style="background:${conic(dseg)}"><div class="lbl"><div class="t">total</div><div class="n tnum">${fmt(ev.budget)}</div></div></div>
           <table class="exp"><thead><tr><th>Category</th><th class="amt">Allocated</th><th class="pc">%</th></tr></thead><tbody>
-            ${p.segs.map(s=>`<tr><td><span class="sw" style="background:${s.color}"></span>${esc(s.nm)}</td><td class="amt tnum">${fmt(s.amount)}</td><td class="pc">${Math.round(s.pct*100)}%</td></tr>`).join("")}
+            ${dseg.map(s=>`<tr><td><span class="sw" style="background:${s.color}"></span>${esc(s.nm)}</td><td class="amt tnum">${fmt(s.amount)}</td><td class="pc">${Math.round(s.pct*100)}%</td></tr>`).join("")}
           </tbody></table>
         </div>
-        <div class="alert ${p.status==="good"?"good":"warn"}">${p.status==="good"?'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>':'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 9v4m0 4h.01M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'}<div><b>${p.status==="good"?"Budget check passed.":"Budget alert."}</b> ${st} <span style="opacity:.8">(Typical ≈ ${fmt(p.t.minHead)}/guest.)</span></div></div>
+        ${allocLine}
+        <div class="alert ${p.status==="good"?"good":"warn"}">${p.status==="good"?'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>':'<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 9v4m0 4h.01M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'}<div><b>${p.status==="good"?"Budget check passed.":"Budget alert."}</b> ${st} <span style="opacity:.8">(Our benchmark ≈ ${fmt(p.t.minHead)} per guest for a ${esc(p.t.label.toLowerCase())}.)</span></div></div>
       </div></div>
     </div>`;
 }
@@ -436,6 +467,15 @@ document.addEventListener("click",e=>{
     if(a==="delete"){deleting=true;renderPlan();return;}
     if(a==="del-cancel"){deleting=false;renderPlan();return;}
     if(a==="del-confirm"){EVENTS=EVENTS.filter(x=>x.id!==current.id);current=null;deleting=false;saveState();updateNavScope();showView("events");return;}
+    if(a==="budget-edit"){budgetEditing=true;renderBudget();return;}
+    if(a==="budget-cancel"){budgetEditing=false;renderBudget();return;}
+    if(a==="budget-reset"){delete current.alloc;budgetEditing=false;saveState();renderBudget();return;}
+    if(a==="budget-save"){
+      const tot=Math.max(parseFloat(($("bTotal")||{}).value)||0,0);
+      const alloc={}; document.querySelectorAll("[data-cat]").forEach(inp=>{alloc[inp.getAttribute("data-cat")]=Math.max(parseFloat(inp.value)||0,0);});
+      current.budget=tot||Object.values(alloc).reduce((a,b)=>a+b,0); current.alloc=alloc;
+      budgetEditing=false; saveState(); renderBudget(); return;
+    }
   }
   const nav=e.target.closest("#nav a[data-view]");
   if(nav){if(nav.classList.contains("dis"))return;showView(nav.dataset.view);return;}
