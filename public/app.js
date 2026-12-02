@@ -126,6 +126,12 @@ let EVENTS=[
 ];
 const METHODS={waterfall:"Waterfall",agile:"Agile",scrum:"Scrum",hybrid:"Hybrid"};
 const methodDefault=ev=>(ev&&(ev.methodology==="agile"||ev.methodology==="scrum"))?"board":"timeline";
+function typeOptionsHTML(selectedKey){
+  const groups={personal:"Personal & social · 个人/社交",business:"Business events · 商务活动",software:"Software / product · 软件产品"};
+  let html="";
+  for(const g of ["personal","business","software"]){html+=`<optgroup label="${groups[g]}">`;for(const k in TYPES)if(TYPES[k].g===g)html+=`<option value="${k}"${k===selectedKey?" selected":""}>${TYPES[k].emoji} ${TYPES[k].label}</option>`;html+="</optgroup>";}
+  return html;
+}
 const LS="eventflow_v1";
 function saveState(){try{localStorage.setItem(LS,JSON.stringify({EVENTS,ENT,MEMBERS}));}catch(e){}}
 function loadState(){try{const s=JSON.parse(localStorage.getItem(LS)||"null");if(s){if(Array.isArray(s.EVENTS)&&s.EVENTS.length)EVENTS=s.EVENTS;if(Array.isArray(s.ENT)&&s.ENT.length)ENT=s.ENT;if(Array.isArray(s.MEMBERS)&&s.MEMBERS.length)MEMBERS=s.MEMBERS;}}catch(e){}}
@@ -160,6 +166,7 @@ function showView(name){
 }
 function updateNavScope(){
   document.querySelectorAll("#nav a[data-scoped]").forEach(a=>a.classList.toggle("dis",!current));
+  const pn=document.querySelector('#nav a[data-view="plan"]'); if(pn)pn.textContent=(current&&isSoft(current))?"◷ Project plan":"◷ Event plan";
 }
 
 /* ---------- My events ---------- */
@@ -200,7 +207,7 @@ const SOFTWARE_BACKLOG=[
 ];
 const backlogFor=ev=>isSoft(ev)?SOFTWARE_BACKLOG:EVENT_BACKLOG;
 const VELOCITY=13;
-let planMode="timeline", selSprint=null, renaming=false, deleting=false, budgetEditing=false;
+let planMode="timeline", selSprint=null, renaming=false, deleting=false, budgetEditing=false, editing=false, dragItem=null;
 
 function ganttHTML(p,weeks){
   const rows=p.phases.map(ph=>{
@@ -233,6 +240,9 @@ function scrumData(ev){
     else if(sp.status==="upcoming")sp.items.forEach(t=>t.col="todo");
     else{const prog=Math.min(Math.max(daysBetween(sp.start,today)/Math.max(daysBetween(sp.start,sp.end),1),0),1);const dc=Math.floor(prog*sp.items.length);sp.items.forEach((t,idx)=>t.col=idx<dc?"done":(idx===dc?"doing":"todo"));}
   });
+  // manual drag-and-drop overrides take precedence
+  const ov=(ev&&ev.sprintOverrides)||{};
+  sprints.forEach(sp=>sp.items.forEach(t=>{if(["todo","doing","done"].includes(ov[t.id]))t.col=ov[t.id];}));
   const totalPoints=items.reduce((a,t)=>a+t.points,0);
   const donePoints=sprints.reduce((a,sp)=>a+sp.items.filter(t=>t.col==="done").reduce((x,t)=>x+t.points,0),0);
   return {sprints,currentIdx:Math.max(sprints.findIndex(s=>s.status==="active"),0),totalPoints,donePoints};
@@ -265,13 +275,13 @@ function boardHTML(ev){
   const cols=[["todo","To Do"],["doing","In Progress"],["done","Done"]];
   const board=cols.map(([c,label])=>{
     const its=sp.items.filter(t=>t.col===c);
-    return `<div class="col ${c}"><h4>${label}<span>${its.reduce((a,t)=>a+t.points,0)} pts</span></h4>${its.map(t=>`<div class="tcard"><div class="tt">${esc(t.title)}</div><div class="tc">${esc(t.epic)} · ${t.points} pts</div></div>`).join("")||'<div class="muted" style="font-size:12px">—</div>'}</div>`;
+    return `<div class="col ${c}" data-col="${c}"><h4>${label}<span>${its.reduce((a,t)=>a+t.points,0)} pts</span></h4>${its.map(t=>`<div class="tcard" draggable="true" data-item="${t.id}"><div class="tt">${esc(t.title)}</div><div class="tc">${esc(t.epic)} · ${t.points} pts</div></div>`).join("")||'<div class="muted" style="font-size:12px">—</div>'}</div>`;
   }).join("");
   const all=sd.sprints.flatMap(s=>s.items.map(t=>({...t,sprint:s.i})));
   const dot=st=>st==="done"?"var(--teal)":st==="doing"?"var(--warn)":"var(--faint)";
   const backlog=`<div class="tbl-wrap" style="margin-top:8px"><table class="data" style="min-width:560px"><thead><tr><th>#</th><th>Backlog item (story)</th><th>Epic</th><th>Pts</th><th>Sprint</th><th>Status</th></tr></thead><tbody>${all.map((t,i)=>`<tr><td>${i+1}</td><td>${esc(t.title)}</td><td>${esc(t.epic)}</td><td class="tnum">${t.points}</td><td>S${t.sprint+1}</td><td><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${dot(t.col)};margin-right:6px"></span>${t.col==="done"?"Done":t.col==="doing"?"In progress":"To do"}</td></tr>`).join("")}</tbody></table></div>`;
   return `<div class="sprint-pills">${pills}</div>
-    <div class="sprint-meta"><strong style="font-family:var(--font-d);font-size:17px">${esc(sp.name)}</strong><span class="sg">${fmtDate(sp.start)} – ${fmtDate(sp.end)} · ${sp.points} pts</span>${stPill}</div>
+    <div class="sprint-meta"><strong style="font-family:var(--font-d);font-size:17px">${esc(sp.name)}</strong><span class="sg">${fmtDate(sp.start)} – ${fmtDate(sp.end)} · ${sp.points} pts</span>${stPill}${(ev.sprintOverrides&&Object.keys(ev.sprintOverrides).length)?'<button class="btn-sm" data-act="reset-board" style="margin-left:auto">↺ Reset board</button>':'<span class="muted" style="margin-left:auto;font-size:11.5px">drag cards to update status</span>'}</div>
     <div class="sg" style="color:var(--muted);font-size:13px;margin:4px 0 14px">🎯 Sprint goal: ${esc(sp.goal)}</div>
     <div class="board">${board}</div>
     <div class="sg" style="color:var(--muted);font-size:12.5px;margin-top:12px">📦 Increment at sprint end: ${esc(sp.increment)}</div>
@@ -282,6 +292,30 @@ function boardHTML(ev){
 }
 function renderPlan(){
   const ev=current; if(!ev)return;
+  if(editing){
+    const sw=isSoft(ev);
+    $("v-plan").innerHTML=`
+      <div class="crumb"><span data-act="back" style="cursor:pointer;text-decoration:underline">My events</span> / ${esc(ev.name)}</div>
+      <div class="page-head"><h1>Edit details</h1></div>
+      <div class="card" style="max-width:640px"><div class="card-pad">
+        <div class="fld"><span class="lab">Name</span><input id="edName" value="${esc(ev.name)}"></div>
+        <div class="two">
+          <div class="fld"><span class="lab">Type</span><select id="edType">${typeOptionsHTML(ev.type)}</select></div>
+          <div class="fld"><span class="lab">Delivery approach</span><select id="edMethod">${["waterfall","hybrid","agile","scrum"].map(x=>`<option value="${x}"${x===ev.methodology?" selected":""}>${METHODS[x]}</option>`).join("")}</select></div>
+        </div>
+        <div class="two">
+          <div class="fld"><span class="lab">${sw?"Team size":"Guests"}</span><input id="edGuests" type="number" min="1" value="${ev.guests}"></div>
+          <div class="fld"><span class="lab">Budget (USD)</span><input id="edBudget" type="number" min="0" step="500" value="${Math.round(ev.budget)}"></div>
+        </div>
+        <div class="two">
+          <div class="fld"><span class="lab">${sw?"Target launch date":"Event date"}</span><input id="edDate" type="date" value="${esc(ev.date||"")}"></div>
+          <div class="fld"><span class="lab">${sw?"Location (optional)":"City"}</span><input id="edCity" value="${esc(ev.city||"")}"></div>
+        </div>
+        <div class="muted" style="font-size:12px;margin-bottom:12px">Changing the type re‑plans the budget &amp; backlog for the new type.</div>
+        <div style="display:flex;gap:10px"><button class="gen" data-act="edit-save">Save</button><button class="ghost" data-act="edit-cancel">Cancel</button></div>
+      </div></div>`;
+    return;
+  }
   const p=computePlan(ev),t=TYPES[ev.type],weeks=Math.round(t.lead/7);
   const m=ev.methodology||"waterfall";
   const allowTimeline=(m==="waterfall"||m==="hybrid"), allowBoard=(m==="agile"||m==="scrum"||m==="hybrid");
@@ -301,7 +335,7 @@ function renderPlan(){
   const metaLine=p.soft?`${esc(t.label)} · target launch ${esc(longDate(p.event))}${ev.city?` · ${esc(ev.city)}`:""} · team of ${ev.guests}`:`${esc(t.label)} · ${esc(longDate(p.event))} · ${esc(ev.city)} · ${ev.guests} guests`;
   const head=renaming
     ? `<div class="page-head"><input id="renameInput" value="${esc(ev.name)}" style="max-width:440px;font-family:var(--font-d);font-size:22px"><div class="row-actions"><button class="gen" data-act="rename-save">Save</button><button class="ghost" data-act="rename-cancel">Cancel</button></div></div>`
-    : `<div class="page-head"><h1>${esc(ev.name)}</h1><span class="pill ${p.status}">${p.label}</span><span class="pill" style="background:var(--surface-2);color:var(--muted)">${esc(METHODS[ev.methodology]||"Waterfall")}</span><div class="row-actions"><button class="ghost" data-act="rename">Rename</button><button class="ghost" data-act="delete">Delete</button></div></div>`;
+    : `<div class="page-head"><h1>${esc(ev.name)}</h1><span class="pill ${p.status}">${p.label}</span><span class="pill" style="background:var(--surface-2);color:var(--muted)">${esc(METHODS[ev.methodology]||"Waterfall")}</span><div class="row-actions"><button class="ghost" data-act="edit">Edit</button><button class="ghost" data-act="delete">Delete</button></div></div>`;
   const delBar=deleting?`<div class="note err" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">Delete “${esc(ev.name)}”? This can't be undone.<span style="display:flex;gap:8px"><button class="gen" data-act="del-confirm" style="background:var(--crit)">Delete event</button><button class="ghost" data-act="del-cancel">Cancel</button></span></div>`:"";
   $("v-plan").innerHTML=`
     <div class="crumb"><span data-act="back" style="cursor:pointer;text-decoration:underline">My events</span> / ${esc(ev.name)}</div>
@@ -565,7 +599,7 @@ function readCreate(){
   return {id:"e"+Date.now(),name,type,guests:Math.max(parseInt($("fGuests").value)||2,2),budget:Math.max(parseFloat($("fBudget").value)||0,0),date:$("fDate").value,city:$("fCity").value.trim(),notes:$("fNotes").value.trim(),methodology:($("fMethod")&&$("fMethod").value)||"waterfall"};
 }
 $("createBtn").addEventListener("click",()=>{
-  const ev=readCreate(); EVENTS.unshift(ev); current=ev; selSprint=null; renaming=false; deleting=false; planMode=methodDefault(ev); saveState(); updateNavScope(); showView("plan");
+  const ev=readCreate(); EVENTS.unshift(ev); current=ev; selSprint=null; renaming=false; deleting=false; editing=false; planMode=methodDefault(ev); saveState(); updateNavScope(); showView("plan");
 });
 
 /* ---------- events / nav / auth ---------- */
@@ -577,7 +611,7 @@ document.addEventListener("click",e=>{
   const del=e.target.closest(".ev-del[data-del]");
   if(del){e.stopPropagation();const id=del.dataset.del;EVENTS=EVENTS.filter(x=>x.id!==id);if(current&&current.id===id)current=null;saveState();updateNavScope();renderEvents();return;}
   const card=e.target.closest(".ev[data-ev]");
-  if(card){current=EVENTS.find(x=>x.id===card.dataset.ev)||null;selSprint=null;renaming=false;deleting=false;planMode=methodDefault(current);updateNavScope();showView("plan");return;}
+  if(card){current=EVENTS.find(x=>x.id===card.dataset.ev)||null;selSprint=null;renaming=false;deleting=false;editing=false;planMode=methodDefault(current);updateNavScope();showView("plan");return;}
   const pm=e.target.closest("[data-pmode]");
   if(pm){planMode=pm.dataset.pmode;renderPlan();return;}
   const spb=e.target.closest("[data-sprint]");
@@ -591,6 +625,21 @@ document.addEventListener("click",e=>{
     if(a==="delete"){deleting=true;renderPlan();return;}
     if(a==="del-cancel"){deleting=false;renderPlan();return;}
     if(a==="del-confirm"){EVENTS=EVENTS.filter(x=>x.id!==current.id);current=null;deleting=false;saveState();updateNavScope();showView("events");return;}
+    if(a==="edit"){editing=true;renderPlan();return;}
+    if(a==="edit-cancel"){editing=false;renderPlan();return;}
+    if(a==="edit-save"){
+      const oldType=current.type;
+      current.name=($("edName").value||"").trim()||current.name;
+      current.type=$("edType").value;
+      current.methodology=$("edMethod").value;
+      current.guests=Math.max(parseInt($("edGuests").value)||1,1);
+      current.budget=Math.max(parseFloat($("edBudget").value)||0,0);
+      current.date=$("edDate").value;
+      current.city=($("edCity").value||"").trim();
+      if(current.type!==oldType){delete current.alloc;delete current.sprintOverrides;}
+      editing=false; selSprint=null; planMode=methodDefault(current); saveState(); updateNavScope(); renderPlan(); return;
+    }
+    if(a==="reset-board"){if(current)delete current.sprintOverrides;saveState();renderPlan();return;}
     if(a==="budget-edit"){budgetEditing=true;renderBudget();return;}
     if(a==="budget-cancel"){budgetEditing=false;renderBudget();return;}
     if(a==="budget-reset"){delete current.alloc;budgetEditing=false;saveState();renderBudget();return;}
@@ -610,12 +659,17 @@ $("theme").addEventListener("click",()=>{const r=document.documentElement;const 
 $("signinForm").addEventListener("submit",e=>{e.preventDefault();$("v-signin").hidden=true;$("app").hidden=false;updateNavScope();showView("events");});
 
 /* ---------- init ---------- */
+/* ---------- drag & drop: move sprint cards between columns ---------- */
+document.addEventListener("dragstart",e=>{const c=e.target.closest(".tcard[data-item]");if(c){dragItem=c.dataset.item;c.classList.add("dragging");try{e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",dragItem);}catch(x){}}});
+document.addEventListener("dragend",e=>{const c=e.target.closest(".tcard");if(c)c.classList.remove("dragging");document.querySelectorAll(".col.drop").forEach(x=>x.classList.remove("drop"));});
+document.addEventListener("dragover",e=>{const col=e.target.closest(".col[data-col]");if(col&&dragItem!=null){e.preventDefault();try{e.dataTransfer.dropEffect="move";}catch(x){}document.querySelectorAll(".col.drop").forEach(x=>x.classList.remove("drop"));col.classList.add("drop");}});
+document.addEventListener("drop",e=>{const col=e.target.closest(".col[data-col]");if(col&&dragItem!=null&&current){e.preventDefault();current.sprintOverrides=current.sprintOverrides||{};current.sprintOverrides[dragItem]=col.dataset.col;saveState();dragItem=null;renderPlan();}});
+
 (function init(){
   try{document.documentElement.setAttribute("data-theme","light");}catch(e){}
   loadState();
-  const sel=$("fType"),groups={personal:"Personal & social · 个人/社交",business:"Business events · 商务活动",software:"Software / product · 软件产品"};let html="";
-  for(const g of ["personal","business","software"]){html+=`<optgroup label="${groups[g]}">`;for(const k in TYPES)if(TYPES[k].g===g)html+=`<option value="${k}">${TYPES[k].emoji} ${TYPES[k].label}</option>`;html+="</optgroup>";}
-  sel.innerHTML=html;sel.value="wedding";
+  const sel=$("fType");
+  sel.innerHTML=typeOptionsHTML("wedding");sel.value="wedding";
   const syncType=()=>{const soft=TYPES[sel.value].g==="software";$("fDate").value=addDays(new Date(),TYPES[sel.value].lead).toISOString().slice(0,10);if(soft&&$("fMethod"))$("fMethod").value="scrum";if($("guestsLab"))$("guestsLab").textContent=soft?"Team size · 团队规模":"Guests · 人数";if($("cityLab"))$("cityLab").textContent=soft?"Location (optional) · 地点":"City · 城市";};
   syncType();
   sel.addEventListener("change",syncType);
