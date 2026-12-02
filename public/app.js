@@ -119,8 +119,8 @@ let EVENTS=[
 const METHODS={waterfall:"Waterfall",agile:"Agile",scrum:"Scrum",hybrid:"Hybrid"};
 const methodDefault=ev=>(ev&&(ev.methodology==="agile"||ev.methodology==="scrum"))?"board":"timeline";
 const LS="eventflow_v1";
-function saveState(){try{localStorage.setItem(LS,JSON.stringify({EVENTS,ENT}));}catch(e){}}
-function loadState(){try{const s=JSON.parse(localStorage.getItem(LS)||"null");if(s){if(Array.isArray(s.EVENTS)&&s.EVENTS.length)EVENTS=s.EVENTS;if(Array.isArray(s.ENT)&&s.ENT.length)ENT=s.ENT;}}catch(e){}}
+function saveState(){try{localStorage.setItem(LS,JSON.stringify({EVENTS,ENT,MEMBERS}));}catch(e){}}
+function loadState(){try{const s=JSON.parse(localStorage.getItem(LS)||"null");if(s){if(Array.isArray(s.EVENTS)&&s.EVENTS.length)EVENTS=s.EVENTS;if(Array.isArray(s.ENT)&&s.ENT.length)ENT=s.ENT;if(Array.isArray(s.MEMBERS)&&s.MEMBERS.length)MEMBERS=s.MEMBERS;}}catch(e){}}
 let current=null;
 let ENT=[
   {event:"Harborline Summit 2027",tenant:"Harborline Events",guests:640,budget:310000,status:"live",golive:"Live"},
@@ -129,7 +129,13 @@ let ENT=[
   {event:"Lumen Product Launch",tenant:"Lumen Labs",guests:300,budget:180000,status:"build",golive:"Apr 2027"},
   {event:"Citywide Leadership Offsite",tenant:"Apex Group",guests:90,budget:64000,status:"plan",golive:"Jun 2027"},
 ];
-const MEMBERS=[["Rebecca Guo","Project Manager · rebecca@harborcollective.com","Owner"],["Almaz Sydykov","Engineering","Editor"],["Qirun Zhao","Engineering","Editor"],["Events Coordinator","Operations","Viewer"]];
+let MEMBERS=[
+  {id:"m1",name:"Rebecca Guo",email:"rebecca@harborcollective.com",role:"Owner",resp:"Project manager",projects:["e1","e2","e3"]},
+  {id:"m2",name:"Almaz Sydykov",email:"almaz@harborcollective.com",role:"Editor",resp:"Engineering lead",projects:["e3"]},
+  {id:"m3",name:"Qirun Zhao",email:"qirun@harborcollective.com",role:"Editor",resp:"Engineering",projects:["e3"]},
+  {id:"m4",name:"Jordan Lee",email:"jordan@sponsor.org",role:"Viewer",resp:"Client / sponsor",projects:["e2"]},
+];
+const ROLES=["Owner","Editor","Commenter","Viewer"];
 
 /* ---------- view router ---------- */
 const VIEWS=["events","create","plan","budget","vendors","workspace"];
@@ -436,7 +442,58 @@ function renderWorkspace(){
   const sum=ENT.reduce((a,r)=>a+(Number(r.budget)||0),0);
   $("tTenants").textContent=new Set(ENT.map(r=>r.tenant)).size;$("tEvents").textContent=ENT.length;
   $("tBudget").textContent=sum>=1e6?("$"+(sum/1e6).toFixed(1)+"M"):fmt(sum);$("tLive").textContent=ENT.filter(r=>r.status==="live").length;
-  $("members").innerHTML=MEMBERS.map(m=>`<tr><td class="tenant">${esc(m[0])}<div class="mini">${esc(m[1])}</div></td><td style="text-align:right"><span class="role">${esc(m[2])}</span></td></tr>`).join("");
+  renderTeam();
+}
+function renderTeam(){
+  const projOpts=EVENTS.length?EVENTS.map(e=>`<label class="chk"><input type="checkbox" value="${esc(e.id)}"> ${esc(e.name)}</label>`).join(""):'<span class="muted" style="font-size:12px">No projects yet — create one first.</span>';
+  const form=`<div class="addm">
+    <div class="addm-row">
+      <input id="amEmail" type="email" placeholder="teammate@email.com">
+      <input id="amName" placeholder="Name (optional)">
+      <select id="amRole">${ROLES.map(r=>`<option>${r}</option>`).join("")}</select>
+    </div>
+    <input id="amResp" placeholder="Responsibility (e.g. Budget approver, Venue lead, Engineer)" style="margin-top:8px">
+    <div class="lab" style="margin:12px 0 7px">Share which projects</div>
+    <div class="chklist" id="amProjects">${projOpts}</div>
+    <button class="gen" id="amAdd" type="button" style="margin-top:14px">＋ Add &amp; invite</button>
+    <div class="muted" id="inviteMsg" style="font-size:12px;margin-top:10px"></div>
+  </div>`;
+  const list=MEMBERS.map(m=>{
+    const chips=(m.projects||[]).map(id=>{const e=EVENTS.find(x=>x.id===id);return e?`<span class="pchip">${esc(e.name)}</span>`:"";}).join("")||'<span class="muted" style="font-size:12px">No projects shared</span>';
+    return `<div class="member">
+      <div class="m-top">
+        <div><b>${esc(m.name||m.email)}</b> <span class="role">${esc(m.role)}</span><div class="muted" style="font-size:12px;margin-top:3px">${esc(m.email)} · ${esc(m.resp||"—")}</div></div>
+        <div class="m-acts"><button class="btn-sm go" data-invite="${esc(m.id)}">✉ Invite</button><button class="btn-sm" data-copyinvite="${esc(m.id)}">Copy</button><button class="btn-sm" data-rmmember="${esc(m.id)}">Remove</button></div>
+      </div>
+      <div class="m-proj">${chips}</div>
+    </div>`;
+  }).join("");
+  $("teamBody").innerHTML=form+`<div class="mlist" style="margin-top:4px">${list}</div>`;
+}
+function inviteFor(m){
+  const names=(m.projects||[]).map(id=>(EVENTS.find(e=>e.id===id)||{}).name).filter(Boolean);
+  const url=location.origin+"/";
+  const subject=`Invitation to collaborate on EventFlow — Harbor Collective`;
+  const body=`Hi${m.name?" "+String(m.name).split(" ")[0]:""},\n\nYou've been added to the Harbor Collective workspace on EventFlow as ${m.role}${m.resp?` (${m.resp})`:""}.\n\nProjects shared with you:\n${names.length?names.map(n=>"• "+n).join("\n"):"• (none yet)"}\n\nOpen EventFlow: ${url}\n\nThanks,\nRebecca`;
+  return {subject,body,mailto:`mailto:${encodeURIComponent(m.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`};
+}
+function flashInvite(msg,err){const el=$("inviteMsg");if(el){el.textContent=msg;el.style.color=err?"var(--warn)":"var(--teal-ink)";}}
+function copyInvite(t){
+  const done=()=>flashInvite("Invite copied to clipboard.");
+  try{ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,()=>fallbackCopy(t,done));return;} }catch(e){}
+  fallbackCopy(t,done);
+}
+function fallbackCopy(t,done){try{const ta=document.createElement("textarea");ta.value=t;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();document.execCommand("copy");document.body.removeChild(ta);done&&done();}catch(e){flashInvite("Couldn't copy — select the invite text manually.",true);}}
+function addMember(){
+  const email=($("amEmail").value||"").trim();
+  if(!/.+@.+\..+/.test(email)){flashInvite("Enter a valid email address.",true);return;}
+  const name=($("amName").value||"").trim()||email.split("@")[0].replace(/[._-]+/g," ").replace(/\b\w/g,c=>c.toUpperCase());
+  const role=$("amRole").value, resp=($("amResp").value||"").trim();
+  const projects=[...document.querySelectorAll("#amProjects input:checked")].map(c=>c.value);
+  const m={id:"m"+Date.now(),name,email,role,resp,projects};
+  MEMBERS.push(m);saveState();renderTeam();
+  const i=inviteFor(m); flashInvite(`Added ${name}. Opening an email invite…`);
+  try{location.href=i.mailto;}catch(e){}
 }
 function entNote(m,err){const e=$("entMsg");e.hidden=false;e.classList.toggle("err",!!err);e.innerHTML=m;}
 $("entBtn").addEventListener("click",async()=>{
@@ -501,6 +558,10 @@ $("createBtn").addEventListener("click",()=>{
 
 /* ---------- events / nav / auth ---------- */
 document.addEventListener("click",e=>{
+  const amadd=e.target.closest("#amAdd"); if(amadd){addMember();return;}
+  const inv=e.target.closest("[data-invite]"); if(inv){const m=MEMBERS.find(x=>x.id===inv.dataset.invite);if(m){try{location.href=inviteFor(m).mailto;}catch(x){}} return;}
+  const cpi=e.target.closest("[data-copyinvite]"); if(cpi){const m=MEMBERS.find(x=>x.id===cpi.dataset.copyinvite);if(m){const i=inviteFor(m);copyInvite(i.subject+"\n\n"+i.body);} return;}
+  const rmm=e.target.closest("[data-rmmember]"); if(rmm){MEMBERS=MEMBERS.filter(x=>x.id!==rmm.dataset.rmmember);saveState();renderTeam();return;}
   const del=e.target.closest(".ev-del[data-del]");
   if(del){e.stopPropagation();const id=del.dataset.del;EVENTS=EVENTS.filter(x=>x.id!==id);if(current&&current.id===id)current=null;saveState();updateNavScope();renderEvents();return;}
   const card=e.target.closest(".ev[data-ev]");

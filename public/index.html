@@ -216,6 +216,17 @@ table.data th{font-size:11px;text-transform:uppercase;color:var(--muted);border-
 table.data td.tenant{font-weight:600}table.data td .mini{font-size:11.5px;color:var(--faint)}
 .st{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}.st.live{background:var(--good-soft);color:var(--good)}.st.build{background:var(--warn-soft);color:var(--warn)}.st.plan{background:var(--surface-2);color:var(--muted)}
 .role{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--teal-soft);color:var(--teal-ink)}
+.addm{border:1px solid var(--border);border-radius:13px;padding:16px;background:var(--surface-2);margin-bottom:18px}
+.addm-row{display:grid;grid-template-columns:1.5fr 1fr 140px;gap:8px}@media(max-width:620px){.addm-row{grid-template-columns:1fr}}
+.chklist{display:flex;flex-wrap:wrap;gap:9px}
+.chk{display:inline-flex;align-items:center;gap:7px;font-size:13px;background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:7px 11px;cursor:pointer}
+.chk input{width:auto;margin:0}
+.mlist{display:flex;flex-direction:column;gap:12px}
+.member{border:1px solid var(--border);border-radius:13px;padding:14px 16px;background:var(--surface)}
+.m-top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start}
+.m-acts{display:flex;gap:7px;flex-wrap:wrap}
+.m-proj{margin-top:11px;display:flex;flex-wrap:wrap;gap:6px}
+.pchip{font-size:11.5px;background:var(--teal-soft);color:var(--teal-ink);border:1px solid var(--border);border-radius:999px;padding:3px 10px}
 .disclaim{font-size:11.5px;color:var(--faint);margin-top:22px}
 </style>
 </head>
@@ -331,10 +342,11 @@ table.data td.tenant{font-weight:600}table.data td .mini{font-size:11.5px;color:
         </div>
         <div class="tbl-wrap"><table class="data"><thead><tr><th>Event</th><th>Tenant</th><th>Guests</th><th>Budget</th><th>Status</th><th>Go‑live</th></tr></thead><tbody id="entRows"></tbody></table></div>
         <div class="card"><div class="card-pad">
-          <h3>Members &amp; permissions</h3>
-          <div class="tbl-wrap" style="margin-top:12px;border:0;box-shadow:none"><table class="data" style="min-width:420px"><tbody id="members"></tbody></table></div>
+          <h3>Team &amp; sharing</h3>
+          <p class="muted" style="font-size:13px;margin:4px 0 14px">Invite people, set their role &amp; responsibility, and choose which projects they can see.</p>
+          <div id="teamBody"></div>
         </div></div>
-        <p class="disclaim">Enterprise tier represents change request CR‑002 (approved). Portfolio &amp; members are sample data with strict cross‑tenant isolation; AI edits reset on reload.</p>
+        <p class="disclaim">Members &amp; sharing are stored in this browser. Invites open your email app (e.g. Gmail) prefilled — EventFlow doesn't send email itself. Tenant portfolio represents CR‑002 and resets on reload.</p>
       </div>
     </section>
   </main>
