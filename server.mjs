@@ -45,6 +45,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const data = await readFile(file);
     res.setHeader("content-type", MIME[path.extname(file)] || "application/octet-stream");
+    res.setHeader("cache-control", "no-store");
     res.end(data);
   } catch {
     res.statusCode = 404; res.end("not_found");

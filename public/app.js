@@ -39,7 +39,15 @@ const TYPES = {
 };
 const CAT_KW = {"Venue":"event venue","Catering":"catering","Bar & drinks":"bartending service","Cake & desserts":"bakery cake","Photography":"event photographer","Videography":"videographer","Florals & decor":"florist","Entertainment (DJ/band)":"DJ for events","Kids entertainment":"kids party entertainer","Rentals & furniture":"party rentals","Transport":"party bus limo service","AV & tech":"AV production company","Staffing & coordination":"event staffing","Marketing & PR":"PR agency","Program & hosting":"event emcee host","Gifts & favors":"party favors gift shop","Activities & games":"party games entertainment"};
 const PAL=["--c1","--c2","--c3","--c4","--c5","--c6","--c8","--c7"];
-const MILES=[[1,"Book venue & lock the date","Venue and setup"],[.62,"Confirm catering & key vendors","Catering"],[.45,"Send invitations / open registration","Guests"],[.30,"Finalize vendor contracts","Vendors"],[.12,"Confirm final headcount","Catering"],[.03,"Final walkthrough & run-of-show","Production"],[0,"Event day","—"]];
+// project phases as fractions of the timeline (0 = project start, 1 = event day) + the phase's closing milestone
+const PHASES=[
+  ["Concept & budgeting",0,0.14,"Budget approved"],
+  ["Venue & date",0.10,0.30,"Venue booked"],
+  ["Vendors & catering",0.25,0.55,"Key vendors confirmed"],
+  ["Invitations & RSVPs",0.45,0.74,"Invitations sent"],
+  ["Logistics & headcount",0.66,0.90,"Final headcount locked"],
+  ["Final prep & rehearsal",0.86,1.0,"Walkthrough & run‑of‑show"],
+];
 
 const $=id=>document.getElementById(id);
 const fmt=n=>"$"+Math.round(n).toLocaleString("en-US");
@@ -75,11 +83,20 @@ function computePlan(ev){
   const segs=t.cats.map(([nm,w],i)=>({nm,pct:w/totW,amount:ev.budget*w/totW,color:css(PAL[i%PAL.length])}));
   const today=new Date();today.setHours(0,0,0,0);
   const event=ev.date?new Date(ev.date+"T00:00:00"):addDays(today,t.lead);
-  const tl=MILES.map(([f,task,sub])=>{const when=addDays(event,-Math.round(f*t.lead));return{task,sub,date:when,done:when<today};});
-  const ni=tl.findIndex(x=>!x.done);if(ni>=0)tl[ni].now=true;
-  const done=tl.filter(x=>x.done).length;
+  const start=addDays(event,-t.lead);
+  const span=Math.max(daysBetween(start,event),1);
+  const atFrac=f=>addDays(start,Math.round(f*span));
+  const phases=PHASES.map(([name,a,b,ms])=>{
+    const sd=atFrac(a),ed=atFrac(b);
+    const status=ed<today?"done":(sd<=today?"now":"up");
+    return {name,ms,a,b,start:sd,end:ed,msDate:ed,status};
+  });
+  const todayFrac=Math.min(Math.max(daysBetween(start,today)/span,0),1);
+  const total=phases.length+1; // +event day
+  const reached=phases.filter(p=>p.msDate<today).length+(event<today?1:0);
+  const nextPhase=phases.find(p=>p.status!=="done");
   const topCats=segs.filter(s=>s.nm!=="Contingency").slice().sort((a,b)=>b.amount-a.amount).slice(0,3).map(s=>s.nm);
-  return{t,perHead,status,label,segs,event,tl,topCats,daysTo:daysBetween(today,event),done,total:tl.length,pct:Math.round(done/tl.length*100)};
+  return{t,perHead,status,label,segs,event,start,span,phases,todayFrac,reached,total,nextPhase,topCats,daysTo:daysBetween(today,event),pct:Math.round(todayFrac*100)};
 }
 const conic=segs=>{let a=0,p=[];segs.forEach(s=>{const b=a+s.pct*360;p.push(`${s.color} ${a.toFixed(2)}deg ${b.toFixed(2)}deg`);a=b;});return`conic-gradient(${p.join(",")})`;};
 
@@ -133,6 +150,17 @@ function renderEvents(){
 function renderPlan(){
   const ev=current; if(!ev)return;
   const p=computePlan(ev),t=TYPES[ev.type];
+  const weeks=Math.round(t.lead/7);
+  const rows=p.phases.map(ph=>{
+    const left=(ph.a*100).toFixed(1),width=Math.max((ph.b-ph.a)*100,6).toFixed(1);
+    return `<div class="gantt-row">
+      <div class="g-label">${esc(ph.name)}<small>◆ ${esc(ph.ms)} · ${fmtDate(ph.msDate)}</small></div>
+      <div class="g-track">
+        <div class="g-today" style="left:${(p.todayFrac*100).toFixed(1)}%"></div>
+        <div class="g-bar ${ph.status}" style="left:${left}%;width:${width}%"></div>
+        <div class="g-ms ${ph.status==="done"?"done":""}" style="left:${(ph.b*100).toFixed(1)}%">◆</div>
+      </div></div>`;
+  }).join("");
   $("v-plan").innerHTML=`
     <div class="crumb">My events / ${esc(ev.name)}</div>
     <div class="page-head"><h1>${esc(ev.name)}</h1><span class="pill ${p.status}">${p.label}</span></div>
@@ -140,16 +168,16 @@ function renderPlan(){
     <div class="stack">
       <div class="card"><div class="card-pad">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap">
-          <div><div class="muted" style="font-size:13px">Plan progress</div><div class="prog-big">${p.pct}%</div><div class="muted" style="font-size:13px;margin-top:4px">${p.done} of ${p.total} tasks complete</div></div>
-          <div style="text-align:right"><div class="muted" style="font-size:13px">Days to event</div><div class="prog-big">${Math.max(p.daysTo,0)}</div></div>
+          <div><div class="muted" style="font-size:13px">Plan progress</div><div class="prog-big">${p.pct}%</div><div class="muted" style="font-size:13px;margin-top:4px">${p.reached} of ${p.total} milestones reached</div></div>
+          <div style="text-align:right"><div class="muted" style="font-size:13px">Days to event</div><div class="prog-big">${Math.max(p.daysTo,0)}</div>${p.nextPhase?`<div class="muted" style="font-size:12.5px;margin-top:2px">Next · ${esc(p.nextPhase.ms)}</div>`:'<div class="muted" style="font-size:12.5px;margin-top:2px">All milestones reached</div>'}</div>
         </div>
         <div class="bar" style="margin-top:16px"><i style="width:${p.pct}%"></i></div>
       </div></div>
       <div class="card"><div class="card-pad">
-        <h3>Upcoming tasks <span class="tag">counts back from event day</span></h3>
-        <div class="tasklist" style="margin-top:10px">
-          ${p.tl.map(x=>`<div class="task ${x.done?"done":""} ${x.now?"now":""}"><span class="dot"></span><div><div class="t">${x.task}${x.now?' <span class="pill warn" style="padding:1px 7px;font-size:10px">NEXT</span>':""}</div><div class="s">${esc(x.sub)}</div></div><div class="when"><b>${fmtDate(x.date)}</b>${x.done?"done":x.now?"up next":"upcoming"}</div></div>`).join("")}
-        </div>
+        <h3>Project schedule <span class="tag">Gantt · ${weeks} weeks to event</span></h3>
+        <div class="gantt-axis"><span>Start · ${fmtDate(p.start)}</span><span>Event · ${fmtDate(p.event)}</span></div>
+        <div class="gantt">${rows}</div>
+        <div class="g-legend"><span><i class="done"></i>Done</span><span><i class="now"></i>In progress</span><span><i class="up"></i>Upcoming</span><span><i class="tl"></i>Today</span><span>◆ Milestone</span></div>
       </div></div>
     </div>`;
 }
@@ -173,7 +201,7 @@ function renderBudget(){
       <div class="card"><div class="card-pad">
         <h3>Budget allocation <span class="tag">${fmt(ev.budget)} total</span></h3>
         <div class="budget-row" style="margin-top:16px">
-          <div class="donut" style="background:${conic(p.segs)}"><div class="lbl"><div class="t">per guest</div><div class="n tnum">${fmt(p.perHead)}</div></div></div>
+          <div class="donut" style="background:${conic(p.segs)}"><div class="lbl"><div class="t">total</div><div class="n tnum">${fmt(ev.budget)}</div></div></div>
           <table class="exp"><thead><tr><th>Category</th><th class="amt">Allocated</th><th class="pc">%</th></tr></thead><tbody>
             ${p.segs.map(s=>`<tr><td><span class="sw" style="background:${s.color}"></span>${esc(s.nm)}</td><td class="amt tnum">${fmt(s.amount)}</td><td class="pc">${Math.round(s.pct*100)}%</td></tr>`).join("")}
           </tbody></table>

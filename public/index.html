@@ -122,6 +122,24 @@ textarea{resize:vertical;min-height:60px}input:focus,select:focus,textarea:focus
 .task .when{font-size:12.5px;color:var(--muted);text-align:right;white-space:nowrap}
 .task .when b{display:block;font-family:var(--font-d);color:var(--fg);font-size:14px;font-weight:600}
 
+/* gantt */
+.gantt-axis{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin:10px 0 8px;padding-left:176px}
+@media(max-width:620px){.gantt-axis{padding-left:0}}
+.gantt{display:flex;flex-direction:column}
+.gantt-row{display:grid;grid-template-columns:168px 1fr;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--border)}
+.gantt-row:first-child{border-top:0}
+@media(max-width:620px){.gantt-row{grid-template-columns:1fr;gap:5px}}
+.g-label{font-size:13.5px;font-weight:600}.g-label small{display:block;font-weight:400;color:var(--muted);font-size:11px;margin-top:2px}
+.g-track{position:relative;height:20px;background:var(--surface-2);border-radius:7px}
+.g-bar{position:absolute;top:3px;height:14px;border-radius:7px;background:var(--teal-soft);border:1px solid var(--teal)}
+.g-bar.done{background:var(--teal);border-color:var(--teal)}
+.g-bar.now{background:var(--teal);border-color:var(--teal-ink);box-shadow:0 0 0 2px var(--teal-soft)}
+.g-bar.up{background:var(--surface);border-color:var(--border)}
+.g-ms{position:absolute;top:-1px;transform:translateX(-50%);font-size:12px;color:var(--faint);z-index:3}.g-ms.done{color:var(--teal-ink)}
+.g-today{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--warn);z-index:2;border-radius:2px}
+.g-legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:14px;font-size:11.5px;color:var(--muted)}
+.g-legend span{display:inline-flex;align-items:center;gap:6px}.g-legend i{width:14px;height:10px;border-radius:3px;display:inline-block}
+.g-legend i.done{background:var(--teal)}.g-legend i.now{background:var(--teal);box-shadow:0 0 0 2px var(--teal-soft)}.g-legend i.up{background:var(--surface);border:1px solid var(--border)}.g-legend i.tl{width:3px;height:14px;background:var(--warn);border-radius:2px}
 /* budget */
 .budget-row{display:grid;grid-template-columns:190px 1fr;gap:26px;align-items:center}@media(max-width:620px){.budget-row{grid-template-columns:1fr}}
 .donut{width:190px;height:190px;border-radius:50%;margin:0 auto;display:grid;place-items:center;position:relative}
