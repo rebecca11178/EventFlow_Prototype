@@ -1,4 +1,4 @@
-import { readBody, sendJSON, requireMethod, gemini } from "./_lib.mjs";
+import { readBody, sendJSON, requireMethod, llm } from "./_lib.mjs";
 
 // Parses a plain-language event brief (English or Chinese) into structured
 // fields, and asks follow-up questions when key details are missing.
@@ -31,9 +31,9 @@ Rules: For weddings and religious/cultural ceremonies, if "religion", "officiant
 Brief:
 ${text}`;
   try {
-    const data = await gemini(prompt, { json: true });
+    const data = await llm(prompt, { json: true });
     return sendJSON(res, 200, data);
   } catch (e) {
-    return sendJSON(res, e.code === "NO_GEMINI_KEY" ? 503 : 502, { error: e.code || "gemini_error", message: e.message });
+    return sendJSON(res, ["NO_GEMINI_KEY", "NO_LLM_KEY"].includes(e.code) ? 503 : 502, { error: e.code || "llm_error", message: e.message });
   }
 }

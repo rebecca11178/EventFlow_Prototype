@@ -57,7 +57,8 @@ async function api(path,body){
   return d;
 }
 function apiErr(e,what){
-  if(e.code==="NO_GEMINI_KEY") return "AI needs a Gemini key — add GEMINI_API_KEY (see README).";
+  if(e.code==="NO_GEMINI_KEY"||e.code==="NO_LLM_KEY") return "AI needs an API key — add ANTHROPIC_API_KEY (see README).";
+  if(e.code==="LLM_ERROR") return `AI service error — ${esc(e.message||"try again")}.`;
   if(e.code==="NO_MAPS_KEY") return `Live ${what} need a Google key — add GOOGLE_MAPS_API_KEY (see README).`;
   if(e.code==="PLACES_ERROR") return `Google Places error — check the key/billing. (${esc(e.message||"")})`;
   return `Couldn't load ${what}. ${esc(e.message||"")}`;

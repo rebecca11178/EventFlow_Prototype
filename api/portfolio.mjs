@@ -1,4 +1,4 @@
-import { readBody, sendJSON, requireMethod, gemini } from "./_lib.mjs";
+import { readBody, sendJSON, requireMethod, llm } from "./_lib.mjs";
 
 // Enterprise (CR-002): apply a plain-language instruction (EN or ZH) to the
 // multi-tenant event portfolio and return the updated array.
@@ -15,7 +15,7 @@ Return ONLY the full updated JSON array, same shape:
 [{"event":string,"tenant":string,"guests":number,"budget":number,"status":"live"|"build"|"plan","golive":string}]
 Keep events not mentioned unchanged. You may update status/progress, go-live dates, budgets, or add/remove events. "status" must be one of live, build, plan.`;
   try {
-    const data = await gemini(prompt, { json: true });
+    const data = await llm(prompt, { json: true });
     const arr = Array.isArray(data) ? data : data.portfolio;
     if (!Array.isArray(arr)) return sendJSON(res, 502, { error: "bad_shape" });
     const clean = arr.map((r) => ({
@@ -28,6 +28,6 @@ Keep events not mentioned unchanged. You may update status/progress, go-live dat
     }));
     return sendJSON(res, 200, { portfolio: clean });
   } catch (e) {
-    return sendJSON(res, e.code === "NO_GEMINI_KEY" ? 503 : 502, { error: e.code || "gemini_error", message: e.message });
+    return sendJSON(res, ["NO_GEMINI_KEY", "NO_LLM_KEY"].includes(e.code) ? 503 : 502, { error: e.code || "llm_error", message: e.message });
   }
 }

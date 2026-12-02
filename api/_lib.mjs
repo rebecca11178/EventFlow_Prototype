@@ -63,7 +63,7 @@ function parseGen(d, json) {
   }
 }
 
-export async function gemini(prompt, { json = false, model } = {}) {
+async function geminiImpl(prompt, { json = false, model } = {}) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) { const e = new Error("GEMINI_API_KEY is not set"); e.code = "NO_GEMINI_KEY"; throw e; }
   const primary = model || RESOLVED_MODEL || process.env.GEMINI_MODEL || "gemini-3.8-flash";
@@ -88,6 +88,41 @@ export async function gemini(prompt, { json = false, model } = {}) {
     const e = new Error("Gemini " + lastStatus + ": " + lastBody); e.code = "GEMINI_ERROR"; throw e;
   }
   const e = new Error("Gemini " + lastStatus + ": " + lastBody); e.code = "GEMINI_ERROR"; throw e;
+}
+
+// ---- Claude (Anthropic) ----
+function coerceJSON(text) {
+  try { return JSON.parse(text); } catch {}
+  const m = text.match(/[[{][\s\S]*[\]}]/);
+  if (m) { try { return JSON.parse(m[0]); } catch {} }
+  const e = new Error("LLM did not return valid JSON"); e.code = "BAD_JSON"; e.raw = text; throw e;
+}
+async function claudeCall(prompt, json) {
+  const key = process.env.ANTHROPIC_API_KEY;
+  const model = process.env.CLAUDE_MODEL || "claude-haiku-5-5";
+  const system = json
+    ? "Reply with ONLY one valid JSON value and nothing else — no prose, no markdown code fences."
+    : "You are a concise, helpful assistant.";
+  return fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model, max_tokens: 2048, system, messages: [{ role: "user", content: prompt }] }),
+  });
+}
+
+// Primary LLM entry: uses Claude when ANTHROPIC_API_KEY is set, else Gemini.
+export async function llm(prompt, { json = false } = {}) {
+  if (process.env.ANTHROPIC_API_KEY) {
+    let r = await claudeCall(prompt, json);
+    for (let t = 0; [429, 503, 529].includes(r.status) && t < 2; t++) { await new Promise((s) => setTimeout(s, 1000)); r = await claudeCall(prompt, json); }
+    if (!r.ok) { const b = await r.text(); const e = new Error("Claude " + r.status + ": " + b.slice(0, 300)); e.code = "LLM_ERROR"; throw e; }
+    const d = await r.json();
+    const text = (d.content || []).map((c) => c.text || "").join("");
+    if (!text) { const e = new Error("Claude returned no text"); e.code = "LLM_ERROR"; throw e; }
+    return json ? coerceJSON(text) : text;
+  }
+  if (process.env.GEMINI_API_KEY) return geminiImpl(prompt, { json });
+  const e = new Error("No LLM key set — add ANTHROPIC_API_KEY (recommended) or GEMINI_API_KEY"); e.code = "NO_LLM_KEY"; throw e;
 }
 
 // ---- Google Places API (New) ----
