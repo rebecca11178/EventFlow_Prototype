@@ -1,13 +1,14 @@
-// Proxies a Google Places photo so the API key is never exposed to the browser.
-// GET /api/photo?ref=<photo_reference>&w=480
+// Proxies a Google Places (New) photo so the API key is never exposed to the
+// browser. GET /api/photo?ref=<photo resource name>&w=560
+// ref looks like "places/XXXXX/photos/YYYYY".
 export default async function handler(req, res) {
   const key = process.env.GOOGLE_MAPS_API_KEY;
   if (!key) { res.statusCode = 503; res.end("no_maps_key"); return; }
   const url = new URL(req.url, "http://localhost");
   const ref = url.searchParams.get("ref");
-  const w = Math.min(parseInt(url.searchParams.get("w")) || 480, 1200);
-  if (!ref) { res.statusCode = 400; res.end("missing_ref"); return; }
-  const g = `https://maps.googleapis.com/maps/api/place/photo?maxwidth=${w}&photo_reference=${encodeURIComponent(ref)}&key=${key}`;
+  const w = Math.min(parseInt(url.searchParams.get("w")) || 560, 1600);
+  if (!ref || !ref.includes("/photos/")) { res.statusCode = 400; res.end("missing_ref"); return; }
+  const g = `https://places.googleapis.com/v1/${ref}/media?maxWidthPx=${w}&key=${key}`;
   try {
     const r = await fetch(g, { redirect: "follow" });
     if (!r.ok) { res.statusCode = 502; res.end("photo_error"); return; }

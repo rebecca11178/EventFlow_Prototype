@@ -62,6 +62,11 @@ export async function gemini(prompt, { json = false, model } = {}) {
     const found = await discoverModel(key);
     if (found && found !== m) { RESOLVED_MODEL = found; m = found; r = await genCall(m, prompt, json, key); }
   }
+  // transient overload (503 UNAVAILABLE) — retry a couple of times
+  for (let tries = 0; r.status === 503 && tries < 2; tries++) {
+    await new Promise((s) => setTimeout(s, 1200));
+    r = await genCall(m, prompt, json, key);
+  }
   if (!r.ok) { const t = await r.text(); const e = new Error("Gemini " + r.status + ": " + t.slice(0, 300)); e.code = "GEMINI_ERROR"; throw e; }
   const d = await r.json();
   const text = (d?.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
@@ -74,45 +79,55 @@ export async function gemini(prompt, { json = false, model } = {}) {
   }
 }
 
-// ---- Google Places (legacy Text Search + Details + Photo) ----
+// ---- Google Places API (New) ----
+const PRICE_NUM = { PRICE_LEVEL_FREE: 0, PRICE_LEVEL_INEXPENSIVE: 1, PRICE_LEVEL_MODERATE: 2, PRICE_LEVEL_EXPENSIVE: 3, PRICE_LEVEL_VERY_EXPENSIVE: 4 };
+
 export async function placesText(query, { limit = 6 } = {}) {
   const key = process.env.GOOGLE_MAPS_API_KEY;
   if (!key) { const e = new Error("GOOGLE_MAPS_API_KEY is not set"); e.code = "NO_MAPS_KEY"; throw e; }
-  const url = `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(query)}&key=${key}`;
-  const r = await fetch(url);
+  const r = await fetch("https://places.googleapis.com/v1/places:searchText", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "X-Goog-Api-Key": key,
+      "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.priceLevel,places.currentOpeningHours.openNow,places.photos,places.googleMapsUri",
+    },
+    body: JSON.stringify({ textQuery: query, pageSize: Math.min(limit, 20) }),
+  });
   const d = await r.json();
-  if (d.status && !["OK", "ZERO_RESULTS"].includes(d.status)) {
-    const e = new Error("Places " + d.status + ": " + (d.error_message || "")); e.code = "PLACES_ERROR"; throw e;
-  }
-  return (d.results || []).slice(0, limit).map((p) => ({
-    id: p.place_id,
-    name: p.name,
-    address: p.formatted_address,
+  if (!r.ok) { const e = new Error("Places " + (d.error?.status || r.status) + ": " + (d.error?.message || "")); e.code = "PLACES_ERROR"; throw e; }
+  return (d.places || []).slice(0, limit).map((p) => ({
+    id: p.id,
+    name: p.displayName?.text || "",
+    address: p.formattedAddress || "",
     rating: p.rating ?? null,
-    userRatings: p.user_ratings_total ?? 0,
-    priceLevel: p.price_level ?? null,
-    openNow: p.opening_hours?.open_now ?? null,
-    photoRef: p.photos?.[0]?.photo_reference || null,
-    mapsUrl: `https://www.google.com/maps/place/?q=place_id:${p.place_id}`,
+    userRatings: p.userRatingCount ?? 0,
+    priceLevel: p.priceLevel != null ? (PRICE_NUM[p.priceLevel] ?? null) : null,
+    openNow: p.currentOpeningHours?.openNow ?? null,
+    photoName: p.photos?.[0]?.name || null, // e.g. "places/XXX/photos/YYY"
+    mapsUrl: p.googleMapsUri || `https://www.google.com/maps/place/?q=place_id:${p.id}`,
   }));
 }
 
 export async function placeDetails(placeId) {
   const key = process.env.GOOGLE_MAPS_API_KEY;
   if (!key) { const e = new Error("GOOGLE_MAPS_API_KEY is not set"); e.code = "NO_MAPS_KEY"; throw e; }
-  const fields = "name,formatted_phone_number,website,opening_hours,business_status,formatted_address";
-  const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${encodeURIComponent(placeId)}&fields=${fields}&key=${key}`;
-  const r = await fetch(url);
+  const url = `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`;
+  const r = await fetch(url, {
+    headers: {
+      "X-Goog-Api-Key": key,
+      "X-Goog-FieldMask": "displayName,formattedAddress,nationalPhoneNumber,websiteUri,regularOpeningHours.weekdayDescriptions,businessStatus,currentOpeningHours.openNow",
+    },
+  });
   const d = await r.json();
-  if (d.status !== "OK") { const e = new Error("Places details " + d.status); e.code = "PLACES_ERROR"; throw e; }
-  const x = d.result || {};
+  if (!r.ok) { const e = new Error("Places details " + (d.error?.status || r.status)); e.code = "PLACES_ERROR"; throw e; }
   return {
-    name: x.name,
-    address: x.formatted_address || null,
-    phone: x.formatted_phone_number || null,
-    website: x.website || null,
-    businessStatus: x.business_status || null,
-    openNow: x.opening_hours?.open_now ?? null,
-    hours: x.opening_hours?.weekday_text || [],
+    name: d.displayName?.text || "",
+    address: d.formattedAddress || null,
+    phone: d.nationalPhoneNumber || null,
+    website: d.websiteUri || null,
+    businessStatus: d.businessStatus || null,
+    openNow: d.currentOpeningHours?.openNow ?? null,
+    hours: d.regularOpeningHours?.weekdayDescriptions || [],
   };
 }

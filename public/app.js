@@ -128,7 +128,7 @@ function venueCard(v){
   const rating=v.rating?`<span class="rate">★ ${v.rating}</span> <span class="meta">(${v.userRatings||0})</span>`:"";
   const price=v.priceLevel?` · ${"$".repeat(v.priceLevel)}`:"";
   const open=v.openNow===true?'<span class="open y">Open now</span>':v.openNow===false?'<span class="open n">Closed now</span>':"";
-  const img=v.photoRef?`<img src="/api/photo?ref=${encodeURIComponent(v.photoRef)}&w=560" alt="${esc(v.name)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"><div class="noimg" style="display:none">No photo</div>`:'<div class="noimg">No photo</div>';
+  const img=v.photoName?`<img src="/api/photo?ref=${encodeURIComponent(v.photoName)}&w=560" alt="${esc(v.name)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"><div class="noimg" style="display:none">No photo</div>`:'<div class="noimg">No photo</div>';
   return `<div class="venue" data-id="${esc(v.id)}">
     <div class="ph">${img}</div>
     <div class="b">
