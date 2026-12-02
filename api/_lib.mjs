@@ -37,38 +37,22 @@ async function genCall(model, prompt, json, key) {
   return fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 }
 
-// Ask the API which models this key can actually use, and pick a current flash model.
-async function discoverModel(key) {
+// Ask the API which models this key can use, newest flash first.
+async function discoverModels(key) {
   try {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${key}`);
-    if (!r.ok) return null;
+    if (!r.ok) return [];
     const d = await r.json();
-    const usable = (d.models || []).filter((m) => (m.supportedGenerationMethods || []).includes("generateContent"));
     const bare = (m) => m.name.replace(/^models\//, "");
-    const bad = /image|tts|embedding|vision|thinking|audio|live|native/i;
-    const flash = usable.filter((m) => /flash/i.test(m.name) && !bad.test(m.name));
-    const pick = flash.sort((a, b) => bare(b).localeCompare(bare(a)))[0] || usable.find((m) => !bad.test(m.name));
-    return pick ? bare(pick) : null;
-  } catch { return null; }
+    const bad = /image|tts|embedding|vision|thinking|audio|live|native|learnlm|gemma/i;
+    const usable = (d.models || []).filter((m) => (m.supportedGenerationMethods || []).includes("generateContent") && !bad.test(m.name));
+    const flash = usable.filter((m) => /flash/i.test(m.name)).sort((a, b) => bare(b).localeCompare(bare(a)));
+    const rest = usable.filter((m) => !/flash/i.test(m.name)).sort((a, b) => bare(b).localeCompare(bare(a)));
+    return [...flash, ...rest].map(bare);
+  } catch { return []; }
 }
 
-export async function gemini(prompt, { json = false, model } = {}) {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) { const e = new Error("GEMINI_API_KEY is not set"); e.code = "NO_GEMINI_KEY"; throw e; }
-  let m = model || RESOLVED_MODEL || process.env.GEMINI_MODEL || "gemini-3.8-flash";
-  let r = await genCall(m, prompt, json, key);
-  if (r.status === 404) {
-    // model name retired — discover a working one and retry once
-    const found = await discoverModel(key);
-    if (found && found !== m) { RESOLVED_MODEL = found; m = found; r = await genCall(m, prompt, json, key); }
-  }
-  // transient overload (503 UNAVAILABLE) — retry a couple of times
-  for (let tries = 0; r.status === 503 && tries < 2; tries++) {
-    await new Promise((s) => setTimeout(s, 1200));
-    r = await genCall(m, prompt, json, key);
-  }
-  if (!r.ok) { const t = await r.text(); const e = new Error("Gemini " + r.status + ": " + t.slice(0, 300)); e.code = "GEMINI_ERROR"; throw e; }
-  const d = await r.json();
+function parseGen(d, json) {
   const text = (d?.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
   if (!json) return text;
   try { return JSON.parse(text); }
@@ -77,6 +61,33 @@ export async function gemini(prompt, { json = false, model } = {}) {
     if (m2) { try { return JSON.parse(m2[0]); } catch {} }
     const e = new Error("Gemini did not return valid JSON"); e.code = "BAD_JSON"; e.raw = text; throw e;
   }
+}
+
+export async function gemini(prompt, { json = false, model } = {}) {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) { const e = new Error("GEMINI_API_KEY is not set"); e.code = "NO_GEMINI_KEY"; throw e; }
+  const primary = model || RESOLVED_MODEL || process.env.GEMINI_MODEL || "gemini-3.8-flash";
+  const candidates = [primary, "gemini-flash-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
+  const tried = new Set();
+  let discovered = false;
+  let lastStatus = 0, lastBody = "";
+  for (let i = 0; i < candidates.length; i++) {
+    const m = candidates[i];
+    if (!m || tried.has(m)) continue;
+    tried.add(m);
+    let r = await genCall(m, prompt, json, key);
+    // same-model transient retry (overload)
+    for (let t = 0; r.status === 503 && t < 1; t++) { await new Promise((s) => setTimeout(s, 900)); r = await genCall(m, prompt, json, key); }
+    if (r.ok) { RESOLVED_MODEL = m; return parseGen(await r.json(), json); }
+    lastStatus = r.status; lastBody = (await r.text()).slice(0, 300);
+    // 404 (retired) / 503 (overloaded) / 429 (rate) → try another model; otherwise fail fast
+    if (r.status === 404 || r.status === 503 || r.status === 429) {
+      if (!discovered) { discovered = true; for (const x of await discoverModels(key)) if (!candidates.includes(x)) candidates.push(x); }
+      continue;
+    }
+    const e = new Error("Gemini " + lastStatus + ": " + lastBody); e.code = "GEMINI_ERROR"; throw e;
+  }
+  const e = new Error("Gemini " + lastStatus + ": " + lastBody); e.code = "GEMINI_ERROR"; throw e;
 }
 
 // ---- Google Places API (New) ----
