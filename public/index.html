@@ -33,8 +33,8 @@ h1,h2,h3{font-family:var(--font-d);margin:0;text-wrap:balance}button{font-family
 header{position:sticky;top:0;z-index:10;background:var(--navy);color:var(--fg);border-bottom:1px solid var(--border)}
 .hwrap{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px max(18px,env(safe-area-inset-right)) 12px max(18px,env(safe-area-inset-left))}
 .brand{display:flex;align-items:center;gap:11px;margin-right:auto}
-.mark{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--teal),#a4492b);display:grid;place-items:center;flex:none}
-.mark svg{width:19px;height:19px}.brand b{font-family:var(--font-d);font-size:20px;letter-spacing:-.01em;line-height:1}.brand span{display:block;font-size:11px;color:var(--muted)}
+.mark{width:32px;height:32px;color:var(--teal);display:grid;place-items:center;flex:none}
+.mark svg{width:31px;height:31px}.brand b{font-family:var(--font-d);font-size:20px;font-weight:600;letter-spacing:-.01em;line-height:1}.brand b sup{font-size:.52em;font-weight:600;color:var(--muted);letter-spacing:.03em;margin-left:3px;top:-.55em}.brand span{display:block;font-size:11px;color:var(--muted);margin-top:2px}
 .verbadge{font-size:11px;font-weight:600;color:var(--teal-ink);background:var(--teal-soft);border:1px solid var(--border);padding:4px 10px;border-radius:999px}
 .seg{display:flex;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:3px}
 .seg button{border:0;background:transparent;color:var(--muted);font-size:13px;font-weight:600;padding:7px 13px;border-radius:7px}
@@ -126,8 +126,8 @@ th{font-size:11px;text-transform:uppercase;color:var(--muted);border-top:0;backg
 <header>
   <div class="hwrap">
     <div class="brand">
-      <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7l8-4 8 4-8 4-8-4z" fill="#fbf3ea"/><path d="M4 12l8 4 8-4M4 17l8 4 8-4" stroke="#fbf3ea" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-      <div><b>EventFlow&nbsp;AI</b><span>Live planning · 真实场地 · 中英皆可</span></div>
+      <span class="mark" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><path d="M11 20H29" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/><path d="M29 20A9 9 0 1 0 26.2 27" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/></svg></span>
+      <div><b>EventFlow<sup>AI</sup></b><span>Live planning · 真实场地 · 中英皆可</span></div>
     </div>
     <span class="verbadge">MVP + Enterprise · CR‑002</span>
     <div class="seg" role="group" aria-label="Mode"><button id="mPlan" aria-pressed="true">Planner</button><button id="mEnt" aria-pressed="false">Enterprise</button></div>
